@@ -100,18 +100,18 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `POST /api/recomendaciones/:id/feedback` | `{util: bool, comentario?}` (zod → 422) — **upsert** per (rec, user): a voter can flip or add a comment later instead of 409ing on duplicates |
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
 | `GET /api/metrics` | SPEC-10: run aggregates (ms/tokens/llm_evitadas/valid-JSON rate) + acceptance rate (voted recs marked util — target >60%) |
-
-Market data source: `DATABASE_URL_RADAR` → live RO read of retail-radar's
-`v_product_prices` (task 22, joined to `productos` by EAN); unset →
-`precios_competencia` fallback table. `/api/info` reports `radar:
-up|down|unset`. Provision the RO role once:
-`DATABASE_URL_RADAR_ADMIN=postgres://admin:…@radar:5432/retail_radar npm run initdb`.
 | `GET /api/reglas?estado=` | versioned business rules (latest version per slug) |
 | `POST /api/reglas` `{slug, descripcion, formula?, evidencia?}` | any user proposes → `propuesta` v1 |
 | `PATCH /api/reglas/:id` | edit = insert `version+1` propuesta — rows are immutable |
 | `POST /api/reglas/:id/aprobar` \| `/rechazar` | `ADMIN`/`APROBADOR` only; approve materializes `knowledge_docs` tipo `regla` → re-indexes so it reaches retrieval → `reglas_aplicadas` |
 
 Param validation → `400`; empty result → `[]`.
+
+Market data source: `DATABASE_URL_RADAR` → live RO read of retail-radar's
+`v_product_prices` (task 22, joined to `productos` by EAN); unset →
+`precios_competencia` fallback table. `/api/info` reports `radar:
+up|down|unset`. Provision the RO role once:
+`DATABASE_URL_RADAR_ADMIN=postgres://admin:…@radar:5432/retail_radar npm run initdb`.
 
 ## Rules approval UX (SPEC-09)
 
