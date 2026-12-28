@@ -8,6 +8,5 @@ dist
 *.log
 coverage
 e2e
-data
 validation-*.md
 nohup.out
