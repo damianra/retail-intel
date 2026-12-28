@@ -79,7 +79,7 @@ export async function leerQuiebres({ raiz, dias = 90 } = {}) {
       ),
       raiz.all(
         `SELECT producto_id, precio_anterior, precio_nuevo, motivo,
-                fecha::text AS fecha
+                (fecha AT TIME ZONE 'UTC')::date::text AS fecha
            FROM precios_historial WHERE fecha > CURRENT_DATE - ?::int
           ORDER BY producto_id, fecha`,
         [dias],

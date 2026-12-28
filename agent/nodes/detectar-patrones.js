@@ -89,7 +89,9 @@ function analizar(p, fechas, dias) {
   const posiciones = seriePosicionStock(p.movs, fechas);
   const episodios = episodiosQuiebre(posiciones);
   const quiebreIdx = new Set();
-  let diasQ = 0;
+  // null (never invented) when the movement chain is unavailable —
+  // same semantics as mercado-raiz's dias_en_quiebre.
+  let diasQ = posiciones ? 0 : null;
   if (posiciones) {
     for (let i = 0; i < posiciones.length; i++) {
       if (posiciones[i] <= 0) {
@@ -148,13 +150,20 @@ function analizar(p, fechas, dias) {
       ? pearson(disponible, seriePrecio(p.preciosHistorial, p.precio_venta, fechas))
       : null;
   const margenPerdido =
-    p.costo != null && p.precio_venta != null && diasQ > 0
+    p.costo != null && p.precio_venta != null && diasQ != null && diasQ > 0
       ? r2((p.precio_venta - p.costo) * demanda * diasQ)
       : null;
+
+  // "Same week" signature for the systemic pass: episode overlapping
+  // the window's last 7 days, or currently out of stock.
+  const quiebreReciente =
+    p.stock_actual <= 0 ||
+    (episodios?.some((e) => e.hasta_i >= fechas.length - 7) ?? false);
 
   return {
     p,
     diasQ,
+    quiebreReciente,
     episodiosN,
     durMedia,
     demanda,
@@ -184,7 +193,15 @@ function evidenciaBase(a) {
     { metrica: 'cv_demanda', valor: r4(a.cv) },
     { metrica: 'tendencia_diaria', valor: r4(a.tendencia) },
     { metrica: 'lead_esperado_d', valor: a.p.lead_dias },
-    { metrica: 'lead_real_estimado_d', valor: r2(a.durMedia) },
+    // real-vs-agreed: episode duration is the replenishment proxy —
+    // delta days beyond the agreed lead, null when no episodes.
+    {
+      metrica: 'lead_desvio_d',
+      valor:
+        a.durMedia != null && a.p.lead_dias != null
+          ? r2(a.durMedia - a.p.lead_dias)
+          : null,
+    },
     { metrica: 'zona_precio', valor: a.zona },
     { metrica: 'indice_precio', valor: a.indice },
     { metrica: 'corr_precio_disponibilidad', valor: r4(a.corrPrecioDisp) },
@@ -268,7 +285,7 @@ export function detectarPatrones({ hoy, dias, productos }) {
         severidad: q.severidad,
         evidencia: evidenciaBase(a),
       });
-      conQuiebre.push(a);
+      if (a.quiebreReciente) conQuiebre.push(a);
     }
     const pr = clasificarPrecio(a, pisoTop);
     if (pr) {

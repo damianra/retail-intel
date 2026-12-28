@@ -149,7 +149,8 @@ describe('detectar-patrones (SPEC-05)', () => {
         sku: `MR0000${i}`,
         stock_actual: 20,
         ventasDiarias: ventas(3, 2),
-        movs: episodio('10', '14'),
+        // episodio reciente — el playbook exige "within the same week"
+        movs: episodio('24', '28'),
       }),
     );
     const { candidatos } = detectar(miembros);
@@ -176,6 +177,20 @@ describe('detectar-patrones (SPEC-05)', () => {
     const ev = Object.fromEntries(c.evidencia.map((e) => [e.metrica, e.valor]));
     expect(ev.zona_precio).toBe('SOBRE_MAX');
     expect(ev.indice_precio).toBeCloseTo(166.7, 1);
+  });
+
+  it('sin cadena de movimientos → dias_en_quiebre null, no inventado', () => {
+    const p = mkProducto({
+      stock_actual: 3,
+      stock_minimo: 10,
+      ventasDiarias: ventas(3, 2),
+      movs: [],
+    });
+    const c = detectar([p]).candidatos[0];
+    expect(c).toBeTruthy(); // stock<min + demand → rojo anyway
+    const ev = Object.fromEntries(c.evidencia.map((e) => [e.metrica, e.valor]));
+    expect('dias_en_quiebre' in ev).toBe(false); // null metrics drop out
+    expect('tasa_oos' in ev).toBe(false);
   });
 
   it('candidatos ordenados por severidad descendente', () => {
