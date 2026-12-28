@@ -75,6 +75,12 @@ export const getTablaPrecios = ({ dias, zona, limit, offset } = {}) =>
   apiFetch(`/intel/precios/tabla${qs({ dias, zona, limit, offset })}`);
 export const getCadenasPrecios = (dias) =>
   apiFetch(`/intel/precios/cadenas${qs({ dias })}`);
+export const getTendenciasPrecios = (dias) =>
+  apiFetch(`/intel/trends/precios${qs({ dias })}`);
+export const getAlertas = ({ tipo, severidad, limit } = {}) =>
+  apiFetch(`/intel/alertas${qs({ tipo, severidad, limit })}`);
+export const getEjecutivo = () => apiFetch('/intel/ejecutivo');
+export const getCorridas = (limit) => apiFetch(`/corridas${qs({ limit })}`);
 export const getRecomendaciones = ({ tipo, severidad, limit } = {}) =>
   apiFetch(`/recomendaciones${qs({ tipo, severidad, limit })}`);
 export const postFeedback = (id, { util, comentario } = {}) =>

@@ -96,6 +96,9 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `GET /api/intel/precios/resumen?dias=` | zone distribution (BAJO_MIN/EN_RANGO/SOBRE_MAX/SIN_DATOS), mean index, promo pressure, margin upside |
 | `GET /api/intel/precios/tabla?dias=&zona=&limit=&offset=` | per-product market position: price, min/max, index, zone, chain promos |
 | `GET /api/intel/precios/cadenas?dias=` | per-chain coverage, cheapest-wins, promo counts, relative price |
+| `GET /api/intel/trends/precios?dias=` | daily per-chain promo trend (items, % on promo, mean discount, OOS) over our EANs — `fuente: radar-pg` (live `v_price_daily`) or `unset` |
+| `GET /api/intel/alertas?tipo=&severidad=&limit=` | mercado-raiz operating alerts feed, product-joined, newest first + per-type counts for filters |
+| `GET /api/intel/ejecutivo` | exec snapshot: latest OK corrida per agent, rec severity mix, acceptance rate, alert backlog, radar status |
 | `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history; `llm` flag + per-item `votos_utiles`/`votos_no_utiles`/`mi_voto` |
 | `POST /api/recomendaciones/:id/feedback` | `{util: bool, comentario?}` (zod → 422) — **upsert** per (rec, user): a voter can flip or add a comment later instead of 409ing on duplicates |
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
@@ -159,3 +162,16 @@ comment after voting.
 Sign-in happens at `/login`; `App` restores the session from the
 refresh cookie on load and redirects to `/login` on
 `ri:unauthorized`.
+
+`/intel/tendencias` — trend panels: weekly OOS rate (global + top-5
+categories, derived from the heatmap payload), competitor promo
+pressure per chain over the last 30d (live `v_price_daily`
+aggregation over our catalog EANs; explicit empty state when
+`DATABASE_URL_RADAR` is unset) and recs generated per run per agent.
+
+`/intel/alertas` — operating alerts feed (QUIEBRE, RIESGO_LEAD,
+PRECIO_FUERA_MERCADO, PRESION_COMPETITIVA, DEAD_STOCK, VENCIMIENTO)
+with type + severity filter chips, product context and unread flags.
+
+`/` (authenticated) — executive snapshot strip: last OK run per
+agent with rec counts, acceptance rate and alert backlog.

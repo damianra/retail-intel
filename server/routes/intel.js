@@ -12,5 +12,8 @@ router.get('/quiebres/correlacion-precio', c.correlacionPrecio);
 router.get('/precios/resumen', c.resumenPrecios);
 router.get('/precios/tabla', c.tablaPrecios);
 router.get('/precios/cadenas', c.cadenasPrecios);
+router.get('/trends/precios', c.tendenciasPrecios);
+router.get('/alertas', c.alertas);
+router.get('/ejecutivo', c.ejecutivo);
 
 export default router;
