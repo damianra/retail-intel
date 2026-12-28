@@ -104,6 +104,15 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 
 Param validation → `400`; empty result → `[]`.
 
+## Rules approval UX (SPEC-09)
+
+`/intel/reglas` — HITL queue for versioned business rules: estado
+filter chips, `v<N>` version badges, expandable evidencia JSON, and
+approve/reject buttons shown only to `ADMIN`/`APROBADOR` (the API
+enforces the same gate). Any signed-in user can submit a proposal;
+approving materializes the `knowledge_docs` doc and re-indexes it
+into the analyst's context.
+
 ## Dashboard (SPEC-08)
 
 `/intel/quiebres` — stockouts dashboard behind auth: scorecard

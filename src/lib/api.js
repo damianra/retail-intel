@@ -76,3 +76,11 @@ export const postFeedback = (id, { util, comentario } = {}) =>
     method: 'POST',
     body: JSON.stringify({ util, comentario }),
   });
+export const getReglas = (estado) => apiFetch(`/reglas${qs({ estado })}`);
+export const postRegla = ({ slug, descripcion, formula, evidencia } = {}) =>
+  apiFetch('/reglas', {
+    method: 'POST',
+    body: JSON.stringify({ slug, descripcion, formula, evidencia }),
+  });
+export const postReglaTransicion = (id, transicion) =>
+  apiFetch(`/reglas/${id}/${transicion}`, { method: 'POST' });
