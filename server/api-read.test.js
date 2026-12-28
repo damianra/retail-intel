@@ -188,6 +188,87 @@ describe('GET /api/intel/quiebres/* (live over mercadoraiz-db)', () => {
   });
 });
 
+describe('GET /api/intel/precios/* (pricing profile, live over mercadoraiz-db)', () => {
+  it('401 without a token; resumen aggregates the zone distribution', async () => {
+    await withServer(async (port) => {
+      expect((await get(port, '/api/intel/precios/resumen', null)).status).toBe(401);
+      TOKEN ??= await login(port);
+      const { status, body } = await get(port, '/api/intel/precios/resumen?dias=90');
+      expect(status).toBe(200);
+      expect(body.productos).toBeGreaterThan(1000);
+      const zonas = body.zonas;
+      expect(zonas.BAJO_MIN + zonas.EN_RANGO + zonas.SOBRE_MAX + zonas.SIN_DATOS).toBe(
+        body.productos,
+      );
+      expect(body.indice_medio).toBeGreaterThan(0);
+      expect(body.productos_con_promo_competencia).toBeGreaterThanOrEqual(0);
+      expect(body.oportunidad_margen_dia).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it('tabla → rows sorted by index desc with per-chain detail', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(
+        port,
+        '/api/intel/precios/tabla?dias=90&limit=10',
+      );
+      expect(status).toBe(200);
+      expect(body.total).toBeGreaterThan(1000);
+      expect(body.rows.length).toBeLessThanOrEqual(10);
+      for (let i = 1; i < body.rows.length; i++) {
+        expect(body.rows[i - 1].indice).toBeGreaterThanOrEqual(body.rows[i].indice);
+      }
+      const r = body.rows[0];
+      expect(r).toMatchObject({
+        id: expect.any(Number),
+        sku: expect.any(String),
+        indice: expect.any(Number),
+      });
+      expect(['BAJO_MIN', 'EN_RANGO', 'SOBRE_MAX', 'SIN_DATOS']).toContain(r.zona);
+      expect(r.cadenas.length).toBeGreaterThan(0);
+      expect(r.cadenas[0]).toMatchObject({
+        cadena: expect.any(String),
+        en_promo: expect.any(Boolean),
+      });
+    });
+  });
+
+  it('tabla zona filter + invalid params → 400', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(
+        port,
+        '/api/intel/precios/tabla?zona=BAJO_MIN&limit=200',
+      );
+      expect(status).toBe(200);
+      for (const r of body.rows) expect(r.zona).toBe('BAJO_MIN');
+      // precio <= min → BAJO_MIN, so index tops out at exactly 100
+      expect(body.rows.every((r) => r.indice <= 100)).toBe(true);
+
+      expect((await get(port, '/api/intel/precios/tabla?zona=NOPE')).status).toBe(400);
+      expect((await get(port, '/api/intel/precios/tabla?dias=x')).status).toBe(400);
+      expect((await get(port, '/api/intel/precios/tabla?offset=-1')).status).toBe(400);
+    });
+  });
+
+  it('cadenas → per-chain coverage, cheapest-wins and promo pressure', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/precios/cadenas');
+      expect(status).toBe(200);
+      expect(body.cadenas.length).toBeGreaterThanOrEqual(3);
+      for (const c of body.cadenas) {
+        expect(c).toMatchObject({
+          cadena: expect.any(String),
+          productos: expect.any(Number),
+          mas_barata: expect.any(Number),
+          en_promo: expect.any(Number),
+          promos_agresivas: expect.any(Number),
+        });
+        expect(c.mas_barata).toBeLessThanOrEqual(c.productos);
+      }
+    });
+  });
+});
+
 describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
   it('defaults to the latest ok corrida, filters, validates', async () => {
     const db = await openDb();

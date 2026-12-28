@@ -69,6 +69,12 @@ export const getProveedoresQuiebres = (dias) =>
   apiFetch(`/intel/quiebres/proveedores${qs({ dias })}`);
 export const getCorrelacionPrecio = (dias) =>
   apiFetch(`/intel/quiebres/correlacion-precio${qs({ dias })}`);
+export const getResumenPrecios = (dias) =>
+  apiFetch(`/intel/precios/resumen${qs({ dias })}`);
+export const getTablaPrecios = ({ dias, zona, limit, offset } = {}) =>
+  apiFetch(`/intel/precios/tabla${qs({ dias, zona, limit, offset })}`);
+export const getCadenasPrecios = (dias) =>
+  apiFetch(`/intel/precios/cadenas${qs({ dias })}`);
 export const getRecomendaciones = ({ tipo, severidad, limit } = {}) =>
   apiFetch(`/recomendaciones${qs({ tipo, severidad, limit })}`);
 export const postFeedback = (id, { util, comentario } = {}) =>

@@ -1,13 +1,21 @@
-// `npm run agent` — one batch run of the analista-quiebres graph
-// (SPEC-05/06). Flags: --demo caps narration at 20 candidates,
-// --limit N overrides. Idempotent per candidate_hash: unchanged
-// input → corrida 'ok' with 0 new recommendations.
+// `npm run agent` — one batch run of an analyst graph (SPEC-05/06).
+// Flags: --agente quiebres|precios (node-set profile, Q3), --demo caps
+// narration at 20 candidates, --limit N overrides. Idempotent per
+// candidate_hash: unchanged input → corrida 'ok' with 0 new recs.
 import 'dotenv/config';
 import { closeDb, closeRaizDb, openDb, openRaizDb } from '../server/db.js';
 import { ejecutarQuiebres } from './lib/ejecutar-quiebres.js';
+import { PERFILES } from './perfiles.js';
 
 const args = process.argv.slice(2);
 const limitIdx = args.indexOf('--limit');
+const agenteIdx = args.indexOf('--agente');
+const perfil = agenteIdx !== -1 ? args[agenteIdx + 1] : 'quiebres';
+const spec = PERFILES[perfil];
+if (!spec) {
+  console.error(`unknown --agente '${perfil}' — expected: ${Object.keys(PERFILES).join(', ')}`);
+  process.exit(1);
+}
 const demo = args.includes('--demo');
 const limit =
   limitIdx !== -1
@@ -26,6 +34,9 @@ try {
   const r = await ejecutarQuiebres({
     db,
     raiz,
+    leer: spec.leer,
+    detectar: spec.detectar,
+    agente: spec.agente,
     limit,
     mode: demo ? 'demo' : 'full',
   });

@@ -493,7 +493,7 @@ self-modification:
 | 18 | Golden dataset + `npm run eval` ✅ | SPEC-10 | P1 | 8 |
 | 19 | Approver role (APROBADOR) + approval UX ✅ | SPEC-09/11 | P1 | 16 |
 | 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) ✅ | SPEC-12 | P2 | 1 |
-| 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) | SPEC-04/05 | P2 | all P0-P1 |
+| 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) ✅ | SPEC-04/05 | P2 | all P0-P1 |
 | 22 | Real retail-radar DWH integration (remove mock) | SPEC-03 | P2 | 3 |
 | 23 | Trends/alerts/executive dashboards | SPEC-08 | P3 | 21,22 |
 | 24 | External gateway via bridge-guard (non-ROJAS queries) | — | P3 | — |
@@ -521,7 +521,10 @@ self-modification:
 - ~~**Q2** Does `retail_intel` live in the same `mercadoraiz-db`
   container?~~ **Resolved**: same container, implemented in SPEC-02 —
   `initdb` creates `retail_intel` + `retail_intel_test` there.
-- **Q3** Is the pricing agent (task 21) a separate graph or the same
-  graph parameterized by `agente`? Default: same graph, node set per
-  profile.
+- ~~**Q3** Is the pricing agent (task 21) a separate graph or the same
+  graph parameterized by `agente`?~~ **Resolved** (task 21): same
+  pipeline parameterized by profile — `agent/perfiles.js` maps
+  `quiebres|precios` → `{agente, leer, detectar}` node sets injected
+  into `ejecutarQuiebres`; `corridas.agente` + `candidate_hash`
+  isolate runs; shared helpers live in `agent/lib/demanda.js`.
 - **Q4** Final repo name? Placeholder: `retail-intel`.

@@ -9,5 +9,8 @@ router.get('/quiebres/heatmap', c.heatmap);
 router.get('/quiebres/top', c.top);
 router.get('/quiebres/proveedores', c.proveedores);
 router.get('/quiebres/correlacion-precio', c.correlacionPrecio);
+router.get('/precios/resumen', c.resumenPrecios);
+router.get('/precios/tabla', c.tablaPrecios);
+router.get('/precios/cadenas', c.cadenasPrecios);
 
 export default router;

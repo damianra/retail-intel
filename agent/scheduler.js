@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { closeDb, closeRaizDb, openDb, openRaizDb } from '../server/db.js';
 import { cronMatches, nextCron, parseCron } from './lib/cron.js';
 import { ejecutarQuiebres } from './lib/ejecutar-quiebres.js';
+import { PERFILES } from './perfiles.js';
 import { withAdvisoryLock } from './lib/lock.js';
 
 const DISABLED = (v) =>
@@ -58,31 +59,57 @@ if (isMain) {
 
   const db = await openDb();
   const raiz = await openRaizDb();
-  const run = async () => {
+  const runFor = (perfil) => async () => {
+    const spec = PERFILES[perfil];
     const { acquired, result } = await withAdvisoryLock(db, () =>
-      ejecutarQuiebres({ db, raiz, mode: 'full' }),
+      ejecutarQuiebres({
+        db,
+        raiz,
+        leer: spec.leer,
+        detectar: spec.detectar,
+        agente: spec.agente,
+        mode: 'full',
+      }),
     );
     if (!acquired) {
-      console.log('scheduler: another run already holds the lock — skipped');
+      console.log(`scheduler[${perfil}]: lock held — skipped`);
       return;
     }
     const r = result;
     console.log(
       r.skipped
-        ? `corrida ${r.corridaId}: input unchanged — 0 new recommendations`
-        : `corrida ${r.corridaId}: ${r.candidatos} candidates → ` +
+        ? `corrida ${r.corridaId} [${spec.agente}]: input unchanged — 0 new recommendations`
+        : `corrida ${r.corridaId} [${spec.agente}]: ${r.candidatos} candidates → ` +
             `${r.generadas} recommendations (llm: ${r.llm ? 'up' : 'template'}) in ${r.ms} ms`,
     );
   };
 
-  const scheduler = createScheduler({ expr, run });
-  console.log(
-    `scheduler up — expr "${expr}", next run ${nextCron(expr).toISOString()}`,
-  );
-  scheduler.start();
+  // Per-profile schedules (SPEC-06 + Q3): quiebres nightly, precios
+  // 30min later — after the DWH sync both snapshots are fresh.
+  const jobs = [
+    { expr, run: runFor('quiebres') },
+    {
+      expr: process.env.AGENT_CRON_PRECIOS ?? '30 6 * * *',
+      run: runFor('precios'),
+    },
+  ];
+  const schedulers = [];
+  for (const j of jobs) {
+    if (DISABLED(j.expr)) continue;
+    const s = createScheduler({ expr: j.expr, run: j.run });
+    console.log(
+      `scheduler up — expr "${j.expr}", next run ${nextCron(j.expr).toISOString()}`,
+    );
+    s.start();
+    schedulers.push(s);
+  }
+  if (!schedulers.length) {
+    console.log('scheduler: all schedules disabled');
+    process.exit(0);
+  }
 
   const shutdown = async () => {
-    scheduler.stop();
+    schedulers.forEach((s) => s.stop());
     await closeRaizDb();
     await closeDb();
     process.exit(0);
