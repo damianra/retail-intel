@@ -139,7 +139,7 @@ export async function initdb() {
     await ensureRole(adminClient, raiz.user, raiz.password);
     console.log(`= role ${raiz.user}`);
 
-    if (raiz.dbname === 'mercadoraiz-db' || raiz.dbname) {
+    if (raiz.dbname) {
       const grantsUrl = new URL(admin.toString());
       grantsUrl.hostname = raiz.host;
       grantsUrl.port = raiz.port;
