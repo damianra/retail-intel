@@ -28,7 +28,7 @@ const nuevaCorrida = async (db) => {
 };
 
 describe('persistir (SPEC-05)', () => {
-  it('inserta recomendaciones válidas bajo la corrida', async () => {
+  it('inserts valid recommendations under the corrida', async () => {
     const db = await openDb();
     const corridaId = await nuevaCorrida(db);
     const ids = await persistirRecomendaciones(db, corridaId, [
@@ -46,7 +46,7 @@ describe('persistir (SPEC-05)', () => {
     expect(rows[0].narrativa_md).toContain('###');
   });
 
-  it('rechaza filas fuera de contrato — tx atómica, nada parcial', async () => {
+  it('rejects out-of-contract rows — atomic tx, nothing partial', async () => {
     const db = await openDb();
     const corridaId = await nuevaCorrida(db);
     await expect(
@@ -54,7 +54,7 @@ describe('persistir (SPEC-05)', () => {
         rec(),
         rec({ severidad: 'naranja' }),
       ]),
-    ).rejects.toThrow(/contrato/);
+    ).rejects.toThrow(/contract/);
     const { c } = await db.get(
       'SELECT COUNT(*) AS c FROM recomendaciones WHERE corrida_id = ?',
       [corridaId],

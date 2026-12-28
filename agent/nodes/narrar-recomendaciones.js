@@ -108,8 +108,8 @@ export async function narrarRecomendaciones({
         break;
       }
       metricas.llm_llamadas++;
-      metricas.tokens_in += r.tokensIn;
-      metricas.tokens_out += r.tokensOut;
+      metricas.tokens_in += r.tokensIn ?? 0;
+      metricas.tokens_out += r.tokensOut ?? 0;
       anyLlm = true;
       try {
         const narrativa = parseJsonResponse(r.text, narrativaSchema);

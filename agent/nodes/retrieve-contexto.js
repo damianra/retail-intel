@@ -38,7 +38,18 @@ export async function retrieveContexto(
   const queries = elegibles.map(
     (c) => `${QUERY_POR_TIPO[c.tipo] ?? c.tipo} — ${c.entidad_nombre}`,
   );
-  const vectors = queries.length ? await embed(null, queries) : [];
+  let vectors = [];
+  try {
+    vectors = queries.length ? await embed(null, queries) : [];
+  } catch (err) {
+    // Ollama down → candidates carry no context; narrar falls back
+    // to template narrative anyway (SPEC-05: the run must complete).
+    return {
+      contextos: 0,
+      saltados: candidatos.length,
+      embed_error: String(err),
+    };
+  }
 
   let done = 0;
   for (const [i, c] of elegibles.entries()) {

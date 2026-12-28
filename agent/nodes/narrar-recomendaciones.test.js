@@ -42,7 +42,7 @@ const llmOk = async (model, prompt, opts) => ({
 });
 
 describe('narrar-recomendaciones (SPEC-05)', () => {
-  it('verde → template, jamás llama al LLM', async () => {
+  it('verde candidates get a template, never an LLM call', async () => {
     let llamadas = 0;
     const spy = async () => {
       llamadas++;
@@ -60,7 +60,7 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
     expect(recomendaciones[0].narrativa_md).toContain('Leche Entera 1L');
   });
 
-  it('≥amarillo con LLM → campos LLM + estructurales del candidato', async () => {
+  it('>=amarillo with LLM up: LLM fields merged over candidate structure', async () => {
     const { recomendaciones, metricas } = await narrarRecomendaciones({
       candidatos: [cand()],
       generate: llmOk,
@@ -79,7 +79,7 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
     expect(metricas).toMatchObject({ llm_llamadas: 1, tokens_in: 10, tokens_out: 20, llm: true });
   });
 
-  it('JSON inválido → reintenta ×1 y luego template', async () => {
+  it('invalid JSON → retries once, then template', async () => {
     let n = 0;
     const siempreMalo = async () => {
       n++;
@@ -89,13 +89,13 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
       candidatos: [cand()],
       generate: siempreMalo,
     });
-    expect(n).toBe(2); // intento + 1 retry
+    expect(n).toBe(2); // attempt + 1 retry
     expect(metricas.llm_llamadas).toBe(2);
     expect(recomendaciones[0].llm).toBe(false);
     expect(recomendaciones[0].titulo).toContain('stockout risk');
   });
 
-  it('segundo intento válido → llm:true', async () => {
+  it('second attempt valid → llm:true', async () => {
     let n = 0;
     const unaVez = async () => {
       n++;
@@ -111,7 +111,7 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
     expect(n).toBe(2);
   });
 
-  it('Ollama caído → template inmediato, llm_llamadas=0', async () => {
+  it('Ollama down → immediate templates, llm_llamadas=0', async () => {
     let n = 0;
     const caido = async () => {
       n++;
@@ -121,13 +121,13 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
       candidatos: [cand(), cand({ entidad_id: 6, severidad: 'rojo' })],
       generate: caido,
     });
-    expect(n).toBe(1); // primer candidato → break, sin retry
+    expect(n).toBe(1); // first candidate → break, no retry
     expect(metricas.llm_llamadas).toBe(0);
     expect(metricas.llm).toBe(false);
     expect(recomendaciones.every((r) => r.llm === false)).toBe(true);
   });
 
-  it('template: evidencia + acción por tipo, confianza determinística', () => {
+  it('template: evidence + per-type action, deterministic confidence', () => {
     const r = recomendacionTemplate(cand({ tipo: 'quiebre_sistemico', entidad_tipo: 'proveedor' }));
     expect(r.accion).toContain('supplier');
     expect(r.confianza).toBe(0.7);

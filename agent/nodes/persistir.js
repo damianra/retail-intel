@@ -9,7 +9,7 @@ export async function persistirRecomendaciones(db, corridaId, recomendaciones) {
     const parsed = recomendacionSchema.safeParse(r);
     if (!parsed.success) {
       throw new Error(
-        `recomendacion[${i}] fuera de contrato: ${parsed.error.issues[0]?.message}`,
+        `recomendacion[${i}] violates the contract: ${parsed.error.issues[0]?.message}`,
       );
     }
     return parsed.data;

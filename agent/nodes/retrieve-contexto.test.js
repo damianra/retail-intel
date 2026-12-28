@@ -30,7 +30,7 @@ const cand = (over = {}) => ({
 });
 
 describe('retrieve-contexto (SPEC-05)', () => {
-  it('adjunta contexto citado a candidatos ≥ amarillo, salta verde', async () => {
+  it('attaches cited context to >=amarillo candidates, skips verde', async () => {
     const db = await openDb();
     await reindexDocs(db, { embed: stubEmbed });
 
@@ -57,5 +57,18 @@ describe('retrieve-contexto (SPEC-05)', () => {
     expect(a.citas[0]).toMatch(/^\[.+ §\d+\]$/);
     expect(b.contexto).toBeTruthy();
     expect(verde.contexto).toBeUndefined();
+  });
+
+  it('Ollama down → no context attached, run degrades instead of dying', async () => {
+    const db = await openDb();
+    const deadEmbed = async () => {
+      throw new Error('Ollama unreachable: connect ECONNREFUSED');
+    };
+    const candidatos = [cand(), cand({ entidad_id: 6, severidad: 'verde' })];
+    const r = await retrieveContexto(db, { candidatos, embed: deadEmbed });
+    expect(r.contextos).toBe(0);
+    expect(r.saltados).toBe(2);
+    expect(r.embed_error).toContain('Ollama unreachable');
+    expect(candidatos.every((c) => c.contexto === undefined)).toBe(true);
   });
 });
