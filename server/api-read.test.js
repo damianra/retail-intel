@@ -1,0 +1,221 @@
+// @vitest-environment node
+import { afterAll, describe, expect, it } from 'vitest';
+import { createApp } from './app.js';
+import { closeDb, closeRaizDb, openDb, openRaizDb } from './db.js';
+import {
+  correlacionPrecioQuiebres,
+  heatmapQuiebres,
+  proveedoresQuiebres,
+  resumenQuiebres,
+  topQuiebres,
+} from './models/intel.model.js';
+
+// The singleton in openDb({searchPath:'t_api'}) is what createApp's
+// internal openDb returns — endpoint reads land in this schema.
+await openDb({ searchPath: 't_api' });
+afterAll(async () => {
+  await closeRaizDb();
+  await closeDb(true);
+});
+
+const withServer = async (fn) => {
+  const app = await createApp();
+  const server = app.listen(0);
+  try {
+    await fn(server.address().port);
+  } finally {
+    server.close();
+  }
+};
+
+const get = async (port, path) => {
+  const res = await fetch(`http://localhost:${port}${path}`);
+  return { status: res.status, body: await res.json() };
+};
+
+const seedCorrida = async (db, estado = 'ok') => {
+  const { rows } = await db.run(
+    "INSERT INTO corridas (agente, estado, items_analizados, recomendaciones_generadas, llm_llamadas, tokens_in, tokens_out, ms_total, fin, metadata) VALUES ('analista-quiebres', ?, 1471, 2, 3, 100, 200, 9000, now(), ?::jsonb) RETURNING id",
+    [estado, JSON.stringify({ llm: true })],
+  );
+  return rows[0].id;
+};
+
+const seedRec = (db, corridaId, over = {}) =>
+  db.run(
+    `INSERT INTO recomendaciones
+       (corrida_id, tipo, entidad_tipo, entidad_id, severidad, titulo,
+        evidencia, accion, impacto_estimado, confianza, reglas_aplicadas, narrativa_md)
+     VALUES (?, 'riesgo_quiebre', 'producto', ?, ?, ?, '[{"metrica":"tasa_oos","valor":0.2}]'::jsonb,
+             'acc', 'imp', 0.8, '[]'::jsonb, '### md')`,
+    [
+      corridaId,
+      over.entidad_id ?? 1,
+      over.severidad ?? 'rojo',
+      over.titulo ?? 'rec',
+    ],
+  );
+
+describe('GET /api/intel/quiebres/* (live over mercadoraiz-db)', () => {
+  it('resumen → KPIs + severity mix of the latest corrida', async () => {
+    const db = await openDb();
+    const corridaId = await seedCorrida(db);
+    await seedRec(db, corridaId, { entidad_id: 1, severidad: 'rojo' });
+    await seedRec(db, corridaId, { entidad_id: 2, severidad: 'critico' });
+    await withServer(async (port) => {
+      // dias=90 so the window reaches the fixture's Aug–Nov 2026 data
+      const { status, body } = await get(port, '/api/intel/quiebres/resumen?dias=90');
+      expect(status).toBe(200);
+      expect(body.dias).toBe(90);
+      expect(body.productos).toBeGreaterThan(1000);
+      expect(body.tasa_oos_media).toBeGreaterThanOrEqual(0);
+      expect(body.corrida.id).toBe(corridaId);
+      expect(body.por_severidad).toMatchObject({ rojo: 1, critico: 1 });
+      expect(body.cobertura_media_dias).toBeGreaterThan(0);
+    });
+  });
+
+  it('heatmap → categoria × ISO-week rows of OOS rate', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/quiebres/heatmap');
+      expect(status).toBe(200);
+      expect(body.semanas.length).toBeGreaterThanOrEqual(10);
+      expect(body.celdas.length).toBeGreaterThan(0);
+      const c = body.celdas[0];
+      expect(c).toMatchObject({ categoria: expect.any(String), semana: expect.any(String) });
+      expect(c.tasa_oos).toBeGreaterThanOrEqual(0);
+      expect(c.tasa_oos).toBeLessThanOrEqual(1);
+      expect(c.productos).toBeGreaterThan(0);
+    });
+  });
+
+  it('top → ordered by tasa_oos desc, respects limit, has evidence', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/quiebres/top?dias=30&limit=5');
+      expect(status).toBe(200);
+      expect(body.length).toBeLessThanOrEqual(5);
+      expect(body.length).toBeGreaterThan(0);
+      for (let i = 1; i < body.length; i++) {
+        expect(body[i - 1].tasa_oos).toBeGreaterThanOrEqual(body[i].tasa_oos);
+      }
+      expect(body[0]).toMatchObject({
+        producto_id: expect.any(Number),
+        nombre: expect.any(String),
+        tasa_oos: expect.any(Number),
+        dias_oos: expect.any(Number),
+        episodios: expect.any(Number),
+      });
+    });
+  });
+
+  it('proveedores → OOS + lead/confiabilidad per supplier', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/quiebres/proveedores');
+      expect(status).toBe(200);
+      expect(body.length).toBeGreaterThan(0);
+      const p = body.find((x) => x.productos > 0);
+      expect(p).toMatchObject({ proveedor_id: expect.any(Number), nombre: expect.any(String) });
+      expect(p.tasa_oos_media).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it('correlacion-precio → {producto, Δprecio%, Δoos} points', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/quiebres/correlacion-precio');
+      expect(status).toBe(200);
+      expect(body.puntos.length).toBeGreaterThan(0);
+      expect(body.puntos[0]).toMatchObject({
+        producto_id: expect.any(Number),
+        delta_precio_pct: expect.any(Number),
+        delta_oos: expect.any(Number),
+      });
+    });
+  });
+
+  it('invalid params → 400', async () => {
+    await withServer(async (port) => {
+      expect((await get(port, '/api/intel/quiebres/top?dias=abc')).status).toBe(400);
+      expect((await get(port, '/api/intel/quiebres/top?limit=0')).status).toBe(400);
+      expect((await get(port, '/api/intel/quiebres/resumen?dias=400')).status).toBe(400);
+    });
+  });
+});
+
+describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
+  it('defaults to the latest ok corrida, filters, validates', async () => {
+    const db = await openDb();
+    const c1 = await seedCorrida(db);
+    await seedRec(db, c1, { entidad_id: 10, severidad: 'amarillo' });
+    const c2 = await seedCorrida(db);
+    await seedRec(db, c2, { entidad_id: 11, severidad: 'rojo' });
+    await seedRec(db, c2, { entidad_id: 12, severidad: 'critico' });
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/recomendaciones');
+      expect(status).toBe(200);
+      expect(body.corrida_id).toBe(c2);
+      expect(body.total).toBe(2);
+      expect(body.items[0].severidad).toBe('critico'); // severity-sorted
+
+      const sev = await get(port, '/api/recomendaciones?severidad=rojo');
+      expect(sev.body.total).toBe(1);
+
+      const hist = await get(port, `/api/recomendaciones?corrida_id=${c1}`);
+      expect(hist.body.items).toHaveLength(1);
+
+      expect((await get(port, '/api/recomendaciones?tipo=nope')).status).toBe(400);
+      expect((await get(port, '/api/recomendaciones?severidad=x')).status).toBe(400);
+
+      const desde = await get(port, '/api/recomendaciones?desde=2020-01-01');
+      expect(desde.body.corrida_id).toBeNull();
+      expect(desde.body.total).toBeGreaterThanOrEqual(4);
+
+      // JS-parseable but PG-hostile dates must normalize, not 500
+      const weird = await get(port, '/api/recomendaciones?desde=Dec%2025');
+      expect(weird.status).toBe(200);
+      expect((await get(port, '/api/recomendaciones?desde=not-a-date')).status).toBe(400);
+
+      // NUMERIC confidence serializes as a number, not "0.80"
+      expect(typeof body.items[0].confianza).toBe('number');
+
+      // hex/scientific strings are not integers
+      expect((await get(port, '/api/recomendaciones?limit=0x10')).status).toBe(400);
+      expect((await get(port, '/api/corridas?limit=1e2')).status).toBe(400);
+    });
+  });
+
+  it('/api/corridas → newest first with metrics', async () => {
+    const db = await openDb();
+    const cid = await seedCorrida(db);
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/corridas');
+      expect(status).toBe(200);
+      expect(body.items[0].id).toBe(cid);
+      expect(body.items[0]).toMatchObject({
+        agente: 'analista-quiebres',
+        estado: 'ok',
+        llm_llamadas: 3,
+        tokens_in: 100,
+      });
+      expect(body.total).toBeGreaterThanOrEqual(1);
+      expect((await get(port, '/api/corridas?limit=0')).status).toBe(400);
+    });
+  });
+});
+
+describe('intel.model — direct checks', () => {
+  it('resumen/topo/heatmap/proveedores/correlacion return coherent data', async () => {
+    const db = await openDb();
+    const raiz = await openRaizDb();
+    const res = await resumenQuiebres(raiz, db, { dias: 90 });
+    expect(res.productos_con_serie).toBeGreaterThan(0);
+    expect(res.productos_con_quiebre).toBeGreaterThan(0);
+    const top = await topQuiebres(raiz, { dias: 30, limit: 10 });
+    expect(top[0].tasa_oos).toBeGreaterThan(0);
+    const hm = await heatmapQuiebres(raiz);
+    expect(hm.celdas.every((c) => c.tasa_oos >= 0 && c.tasa_oos <= 1)).toBe(true);
+    const prov = await proveedoresQuiebres(raiz, { dias: 30 });
+    expect(prov.length).toBeGreaterThan(0);
+    const corr = await correlacionPrecioQuiebres(raiz, { dias: 90 });
+    expect(corr.puntos.length).toBeGreaterThan(0);
+  });
+});

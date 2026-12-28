@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import * as c from '../controllers/intel.controller.js';
+
+const router = Router();
+router.get('/quiebres/resumen', c.resumen);
+router.get('/quiebres/heatmap', c.heatmap);
+router.get('/quiebres/top', c.top);
+router.get('/quiebres/proveedores', c.proveedores);
+router.get('/quiebres/correlacion-precio', c.correlacionPrecio);
+
+export default router;
