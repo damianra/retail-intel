@@ -48,6 +48,9 @@ to `.env` and adjust.
   path router in `lib/router.jsx`, `pages/`)
 - `server/` — Express MVC (`routes/` auto-mounted on `/api/<name>`,
   `controllers/`, `models/`, `db.js` pool + idempotent `schema.sql`,
-  `seed*.js`)
+  `seed*.js`, `integrations/` — RO pool to mercadoraiz-db +
+  competitor DWH client, `initdb.js`)
+- `data/` — `articles_sample.csv`, the retail-radar extract that
+  mocks the competitor DWH when `COMPETENCIA_DWH_URL` is unset
 - `agent/` — batch analyst graph (LangGraph.js) + RAG reindex
 - `e2e/` — Playwright specs · `test/` — API contract tests

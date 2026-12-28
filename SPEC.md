@@ -472,7 +472,7 @@ self-modification:
 |---|---|---|---|---|
 | 1 | Repo skeleton + AGENTS.md + tooling ✅ | SPEC-01 | P0 | — |
 | 2 | `initdb` + schema + pgvector + RO user ✅ | SPEC-02 | P0 | 1 |
-| 3 | RO client mercadoraiz-db + DWH client (real/mock) | SPEC-03 | P0 | 2 |
+| 3 | RO client mercadoraiz-db + DWH client (real/mock) ✅ | SPEC-03 | P0 | 2 |
 | 4 | Ollama client (generate/embed, timeout, fallback) | SPEC-03 | P0 | 2 |
 | 5 | Knowledge docs v1 (seed) | SPEC-04 | P0 | 2 |
 | 6 | `rag:reindex` + retrieval with filters | SPEC-04 | P0 | 4,5 |

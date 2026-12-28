@@ -155,6 +155,46 @@ export async function openDb({ searchPath, connString, withSeed = true } = {}) {
   return opening;
 }
 
+let raizState;
+let raizOpening;
+
+// Read-only connection to mercadoraiz-db (SPEC-03). Runtime prefers
+// DATABASE_URL_RAIZ; the default is the dev role created by initdb.
+export function raizConnectionString() {
+  return (
+    process.env.DATABASE_URL_RAIZ ||
+    'postgres://retail_intel_ro:dev-local-2026@localhost:5432/mercadoraiz-db'
+  );
+}
+
+/**
+ * Read-only pool to mercadoraiz-db — connects as `retail_intel_ro`
+ * (SELECT-only grants). schema.sql is NOT applied and seeding never
+ * runs: that database belongs to mercado-raiz.
+ */
+export async function openRaizDb({ connString } = {}) {
+  if (raizState) return raizState;
+  raizOpening ??= (async () => {
+    const pool = new Pool({
+      connectionString: connString ?? raizConnectionString(),
+    });
+    raizState = { pool, ...wrap(pool.query.bind(pool)) };
+    return raizState;
+  })();
+  raizOpening.catch(() => {
+    raizOpening = undefined;
+  });
+  return raizOpening;
+}
+
+export async function closeRaizDb() {
+  const db = raizState ?? (await raizOpening);
+  if (!db) return;
+  raizState = undefined;
+  raizOpening = undefined;
+  await db.pool.end();
+}
+
 export async function seedIfEmpty(db, table, rows) {
   if (!rows?.length) return;
   const { c } = await db.get(`SELECT COUNT(*) AS c FROM ${table}`);
