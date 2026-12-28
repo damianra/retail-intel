@@ -487,7 +487,7 @@ self-modification:
 | 15 | Feedback UI + endpoint ✅ | SPEC-07/09 | P1 | 11,13 |
 | 16 | Versioned rules + approval + re-index ✅ | SPEC-09 | P1 | 6,11 |
 | 17 | Run metrics + `/metrics` ✅ | SPEC-10 | P1 | 9 |
-| 18 | Golden dataset + `npm run eval` | SPEC-10 | P1 | 8 |
+| 18 | Golden dataset + `npm run eval` ✅ | SPEC-10 | P1 | 8 |
 | 19 | `APROBADOR_REGLAS` role + approval UX | SPEC-09/11 | P1 | 16 |
 | 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) | SPEC-12 | P2 | 1 |
 | 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) | SPEC-04/05 | P2 | all P0-P1 |
