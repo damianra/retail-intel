@@ -57,7 +57,27 @@ to `.env` and adjust.
 - `agent/` — batch analyst graph: `nodes/` (leer-quiebres → detectar-patrones → retrieve-contexto → narrar-recomendaciones → persistir), `lib/ejecutar-quiebres.js` orchestrator + `run.js` CLI, RAG reindex
 - `e2e/` — Playwright specs · `test/` — API contract tests
 
-## Read API (SPEC-07, GET — JWT auth lands in task 11)
+## Auth (SPEC-11)
+
+JWT + rotating refresh (bridge-guard pattern) against the shared
+`usuarios` table — same users/roles as mercado-raiz (demo passwords
+like `admin@mercadorai.com` / `demo-admin-2026` work here too).
+Constraint kept absolute: mercadoraiz-db is read-only for us — the
+`retail_intel_auth` role (created by `npm run initdb`) can SELECT
+`usuarios` and nothing else; `refresh_tokens` + `auth_lockout`
+(per-email, 5 fails → 15 min) live in `retail_intel`.
+
+- `POST /api/auth/login` `{email, password}` → `{access_token,
+  usuario}` + `ri_refresh` (httpOnly, Path=/api/auth) and `ri_csrf`
+  (readable → send as `X-CSRF-Token` on refresh/logout).
+- `POST /api/auth/refresh` (cookie + CSRF double-submit) rotates;
+  token reuse revokes the whole family.
+- `POST /api/auth/logout` revokes; `GET /api/auth/me`.
+- Access token: HS256, 15 min, carries `rol` + `token_version`.
+- All domain GETs require `Authorization: Bearer`; `requireRole()`
+  gates writes as they land (feedback/approvals → tasks 15/16/19).
+
+## Read API (SPEC-07, GET)
 
 `/api/intel/quiebres/*` computes live over mercadoraiz-db through
 the RO pool (same replay math as the graph; ~300-600 ms each);

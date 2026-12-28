@@ -480,7 +480,7 @@ self-modification:
 | 8 | Graph: retrieve + narrate + persist (zod contract) ✅ | SPEC-05 | P0 | 6,7 |
 | 9 | `npm run agent` + persisted runs + idempotency ✅ | SPEC-05/06 | P0 | 8 |
 | 10 | Read endpoints (stockouts + recommendations) ✅ | SPEC-07 | P0 | 9 |
-| 11 | JWT auth reusing mercadoraiz-db users | SPEC-11 | P0 | 3 |
+| 11 | JWT auth reusing mercadoraiz-db users ✅ | SPEC-11 | P0 | 3 |
 | 12 | Stockouts dashboard UI (scorecard/heatmap/top/suppliers) | SPEC-08 | P0 | 10 |
 | 13 | Recommendations panel + evidence + no-LLM badge | SPEC-08 | P0 | 12 |
 | 14 | Scheduler + single-run lock | SPEC-06 | P1 | 9 |

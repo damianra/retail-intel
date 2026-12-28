@@ -18,6 +18,8 @@ const TABLES = [
   'recomendaciones',
   'recomendacion_feedback',
   'reglas_negocio',
+  'refresh_tokens',
+  'auth_lockout',
 ];
 
 describe('schema (SPEC-02)', () => {

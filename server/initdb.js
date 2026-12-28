@@ -21,6 +21,11 @@ export const RO_TABLES = [
   'precios_historial',
 ];
 
+// The auth role reads ONLY usuarios (login lookups, SPEC-11) — it
+// never touches business tables, and refresh/lockout state lives in
+// our own DB so mercadoraiz-db stays read-only for us.
+export const AUTH_TABLES = ['usuarios'];
+
 export const INTEL_DBS = ['retail_intel', 'retail_intel_test'];
 
 const IDENT_RE = /^[a-z][a-z0-9_]*$/;
@@ -55,6 +60,22 @@ export function raizTarget() {
   const url = new URL(
     process.env.DATABASE_URL_RAIZ ||
       'postgres://retail_intel_ro:dev-local-2026@localhost:5432/mercadoraiz-db',
+  );
+  return {
+    host: url.hostname,
+    port: url.port || '5432',
+    dbname: url.pathname.slice(1),
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+  };
+}
+
+// Auth credentials come from DATABASE_URL_AUTH — same shape as
+// raizTarget: the env var is the single source of truth.
+export function authTarget() {
+  const url = new URL(
+    process.env.DATABASE_URL_AUTH ||
+      'postgres://retail_intel_auth:dev-local-2026@localhost:5432/mercadoraiz-db',
   );
   return {
     host: url.hostname,
@@ -113,6 +134,23 @@ export async function grantReadOnly(client, { dbname, role, ownerRole }) {
   );
 }
 
+// SELECT on AUTH_TABLES only — deliberately no default privileges:
+// a future table must never leak into the auth role's reach.
+export async function grantAuthRead(client, { role }) {
+  for (const table of AUTH_TABLES) {
+    const { rows } = await client.query('SELECT to_regclass($1) AS t', [
+      `public.${table}`,
+    ]);
+    if (!rows[0].t) {
+      console.log(`  ~ skipping grant on missing table public.${table}`);
+      continue;
+    }
+    await client.query(
+      `GRANT SELECT ON TABLE public.${qident(table)} TO ${qident(role)}`,
+    );
+  }
+}
+
 async function applySchemaTo(database) {
   const url = new URL(adminUrl());
   url.pathname = `/${database}`;
@@ -138,6 +176,9 @@ export async function initdb() {
     const raiz = raizTarget();
     await ensureRole(adminClient, raiz.user, raiz.password);
     console.log(`= role ${raiz.user}`);
+    const auth = authTarget();
+    await ensureRole(adminClient, auth.user, auth.password);
+    console.log(`= role ${auth.user}`);
 
     if (raiz.dbname) {
       const grantsUrl = new URL(admin.toString());
@@ -155,6 +196,27 @@ export async function initdb() {
         console.log(`= SELECT granted on ${raiz.dbname} → ${raiz.user}`);
       } finally {
         await grantsClient.end();
+      }
+    }
+
+    if (auth.dbname) {
+      const authUrl = new URL(admin.toString());
+      authUrl.hostname = auth.host;
+      authUrl.port = auth.port;
+      authUrl.pathname = `/${auth.dbname}`;
+      const authClient = new Client({ connectionString: authUrl.toString() });
+      await authClient.connect();
+      try {
+        await authClient.query(
+          `GRANT CONNECT ON DATABASE ${qname(auth.dbname)} TO ${qident(auth.user)}`,
+        );
+        await authClient.query(
+          `GRANT USAGE ON SCHEMA public TO ${qident(auth.user)}`,
+        );
+        await grantAuthRead(authClient, { role: auth.user });
+        console.log(`= usuarios SELECT granted → ${auth.user}`);
+      } finally {
+        await authClient.end();
       }
     }
   } finally {
