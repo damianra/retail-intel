@@ -36,22 +36,24 @@ function Evidencia({ evidencia }) {
   const [open, setOpen] = useState(false);
   if (!evidencia || !Object.keys(evidencia).length) return null;
   return (
-    <button
-      onClick={() => setOpen((o) => !o)}
-      className="mt-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
-    >
-      {open ? (
-        <ChevronDown className="h-3.5 w-3.5" />
-      ) : (
-        <ChevronRight className="h-3.5 w-3.5" />
-      )}
-      evidencia
+    <div>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="mt-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
+      >
+        {open ? (
+          <ChevronDown className="h-3.5 w-3.5" />
+        ) : (
+          <ChevronRight className="h-3.5 w-3.5" />
+        )}
+        evidencia
+      </button>
       {open && (
-        <pre className="mt-1 ml-1 max-w-xl overflow-auto rounded-lg bg-slate-50 p-2 text-left text-[11px] text-slate-600">
+        <pre className="mt-1 max-w-xl overflow-auto rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
           {JSON.stringify(evidencia, null, 2)}
         </pre>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -117,7 +119,10 @@ function PropuestaForm({ onCreated }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const valid =
-    /^[a-z0-9][a-z0-9-]{2,60}$/.test(slug) && descripcion.trim().length >= 10;
+    /^[a-z0-9][a-z0-9-]{2,60}$/.test(slug) &&
+    descripcion.trim().length >= 10 &&
+    descripcion.length <= 2000 &&
+    formula.length <= 4000;
 
   if (!open) {
     return (
@@ -165,12 +170,14 @@ function PropuestaForm({ onCreated }) {
         onChange={(e) => setDescripcion(e.target.value)}
         placeholder="Rule description (min 10 chars) — what to change and why"
         rows={3}
+        maxLength={2000}
         className="w-full rounded-lg ring-1 ring-slate-300 px-3 py-2 text-sm"
       />
       <input
         value={formula}
         onChange={(e) => setFormula(e.target.value)}
         placeholder="formula (optional, e.g. buffer = lead + 3d)"
+        maxLength={4000}
         className="w-full rounded-lg ring-1 ring-slate-300 px-3 py-2 text-sm font-mono"
       />
       {error && <p className="text-xs text-red-600">{error}</p>}
@@ -205,7 +212,7 @@ export default function Reglas({ usuario }) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const r = await getReglas(estado === 'todas' ? undefined : estado);
+      const r = await getReglas(estado);
       setItems(r.items);
     } catch (e) {
       setError(e.message);
@@ -222,11 +229,13 @@ export default function Reglas({ usuario }) {
     setBusy(true);
     setNotice(null);
     try {
-      await postReglaTransicion(id, op);
+      const r = await postReglaTransicion(id, op);
       setNotice(
-        op === 'aprobar'
-          ? 'Approved — doc materialized and re-indexed'
-          : 'Rejected',
+        op === 'rechazar'
+          ? 'Rejected'
+          : r.indexed
+            ? 'Approved — doc materialized and re-indexed'
+            : `Approved — reindex pending${r.reindexError ? ` (${r.reindexError})` : ''}; npm run rag:reindex retries`,
       );
       await load();
     } catch (e) {
