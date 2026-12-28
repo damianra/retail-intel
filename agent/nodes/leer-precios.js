@@ -86,7 +86,7 @@ export async function leerPrecios({ raiz, radar, dias = 90 } = {}) {
   const cadenaDe = radar
     ? await leerMercadoRadar(
         radar,
-        productos.map((p) => String(p.ean)).filter(Boolean),
+        productos.map((p) => p.ean).filter((e) => e != null).map(String),
       )
     : null;
 

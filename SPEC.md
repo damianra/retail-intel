@@ -56,7 +56,7 @@ classifies — never arithmetic or business rules*.
 |---|---|---|
 | D1 | Repo | `retail-intel`, sibling of mercado-raiz/bridge-guard; meant to couple the apps later |
 | D2 | Stack | React+Vite+Tailwind, Node+Express MVC, PostgreSQL — MetaBuilder conventions |
-| D3 | Competitor data | retail-radar DWH reachable over the network; dev may use mock CSV (`competencia-dwh.js` pattern) |
+| D3 | Competitor data | retail-radar DWH reachable over the network; dev may use mock CSV (`competencia-dwh.js` pattern). Task 22: direct RO pool to `retail_radar.v_product_prices` for the pricing path; `precios_competencia` remains the fallback + the quiebres price↔OOS correlation source (radar price history via `price_snapshots` is task-23 scope) |
 | D4 | Specialization | RAG + versioned rules + domain prompts. **No fine-tuning** until we have our own dataset |
 | D5 | Vector store | `pgvector` in the existing Postgres |
 | D6 | LLM | **small, CPU-friendly** — aimed at low-resource EC2 (see SPEC-05 §Model) |
