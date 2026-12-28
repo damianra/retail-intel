@@ -85,7 +85,8 @@ const transition = (fn) => async (req, res) => {
   }
   const r = await fn(await openDb(), { id, usuarioId: req.usuario.id });
   if (r.error) return res.status(r.status).json({ error: r.error });
-  res.json(r);
+  const { status, ...body } = r;
+  res.status(status).json(body);
 };
 
 export const aprobar = transition(aprobarRegla);

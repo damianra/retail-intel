@@ -6,6 +6,10 @@
 import { createHash } from 'node:crypto';
 import { reindexDocs } from '../rag.js';
 
+// Thrown inside the approval tx when a concurrent transition already
+// resolved the propuesta — rolls the tx back and maps to 409.
+class EstadoConcurrente extends Error {}
+
 const contenidoHash = (md) =>
   createHash('sha256').update(md).digest('hex');
 
@@ -119,21 +123,29 @@ export async function aprobarRegla(
     return { error: `cannot approve a rule in estado=${regla.estado}`, status: 409 };
   }
   let doc;
-  await db.tx(async (t) => {
-    await t.run(
-      `UPDATE reglas_negocio
-          SET estado = 'aprobada', aprobada_por = ?, updated_at = now()
-        WHERE id = ?`,
-      [usuarioId, id],
-    );
-    await t.run(
-      `UPDATE reglas_negocio
-          SET estado = 'deprecada', updated_at = now()
-        WHERE slug = ? AND id <> ? AND estado = 'aprobada'`,
-      [regla.slug, id],
-    );
-    doc = await materializarDoc(t, regla, usuarioId);
-  });
+  try {
+    await db.tx(async (t) => {
+      const { changes } = await t.run(
+        `UPDATE reglas_negocio
+            SET estado = 'aprobada', aprobada_por = ?, updated_at = now()
+          WHERE id = ? AND estado = 'propuesta'`,
+        [usuarioId, id],
+      );
+      if (changes === 0) throw new EstadoConcurrente();
+      await t.run(
+        `UPDATE reglas_negocio
+            SET estado = 'deprecada', updated_at = now()
+          WHERE slug = ? AND id <> ? AND estado = 'aprobada'`,
+        [regla.slug, id],
+      );
+      doc = await materializarDoc(t, regla, usuarioId);
+    });
+  } catch (e) {
+    if (e instanceof EstadoConcurrente) {
+      return { error: 'rule is no longer propuesta (concurrent transition)', status: 409 };
+    }
+    throw e;
+  }
   let indexed = false;
   let reindexError = null;
   try {
@@ -154,11 +166,14 @@ export async function rechazarRegla(db, { id, usuarioId }) {
   if (regla.estado !== 'propuesta') {
     return { error: `cannot reject a rule in estado=${regla.estado}`, status: 409 };
   }
-  await db.run(
+  const { changes } = await db.run(
     `UPDATE reglas_negocio
         SET estado = 'rechazada', aprobada_por = ?, updated_at = now()
-      WHERE id = ?`,
+      WHERE id = ? AND estado = 'propuesta'`,
     [usuarioId, id],
   );
+  if (changes === 0) {
+    return { error: 'rule is no longer propuesta (concurrent transition)', status: 409 };
+  }
   return { status: 200, id };
 }
