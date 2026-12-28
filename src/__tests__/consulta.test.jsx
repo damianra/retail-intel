@@ -21,7 +21,7 @@ describe('Consulta page', () => {
   it('sends the prompt and renders route + classification tags', async () => {
     postConsulta.mockResolvedValue({
       response: 'Dairy grew 4% YoY.',
-      ruta: 'CLOUD',
+      ruta: 'NUBE',
       classification: 'VERDE',
       motivo: 'generic market question',
       offline: false,
@@ -35,7 +35,7 @@ describe('Consulta page', () => {
       expect(screen.getByText('Dairy grew 4% YoY.')).toBeInTheDocument(),
     );
     expect(postConsulta).toHaveBeenCalledWith('dairy trend?');
-    expect(screen.getByText('CLOUD')).toBeInTheDocument();
+    expect(screen.getByText('NUBE')).toBeInTheDocument();
     expect(screen.getByText('VERDE')).toBeInTheDocument();
   });
 
