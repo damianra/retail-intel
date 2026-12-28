@@ -1,4 +1,5 @@
 import { openDb, openRadarDb, openRaizDb } from '../db.js';
+import * as gateway from '../lib/gateway.js';
 import * as intel from '../models/intel.model.js';
 import * as precios from '../models/precios.model.js';
 import * as tendencias from '../models/tendencias.model.js';
@@ -139,4 +140,35 @@ export async function ejecutivo(req, res) {
       await openRadarDb(),
     ),
   );
+}
+
+const CONSULTA_MAX = 4000;
+
+// Free-text external query → bridge-guard semáforo pipeline (task 24).
+export async function consulta(req, res) {
+  const prompt = req.body?.prompt;
+  if (typeof prompt !== 'string' || !prompt.trim()) {
+    return bad(res, 'prompt must be a non-empty string');
+  }
+  if (prompt.length > CONSULTA_MAX) {
+    return bad(res, `prompt exceeds ${CONSULTA_MAX} chars`);
+  }
+  if (!gateway.gatewayConfigured()) {
+    return res
+      .status(503)
+      .json({ error: 'external gateway not configured (BRIDGE_GUARD_URL)' });
+  }
+  const lang = req.body?.lang === 'en' ? 'en' : 'es';
+  try {
+    const r = await gateway.analizar(prompt.trim(), { lang });
+    res.json({
+      response: r.response,
+      ruta: r.ruta ?? null,
+      classification: r.classification ?? null,
+      motivo: r.motivoClasificacion ?? '',
+      offline: !!r.offlineMode,
+    });
+  } catch (e) {
+    res.status(e.status ?? 502).json({ error: `gateway: ${e.message}` });
+  }
 }
