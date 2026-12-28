@@ -168,6 +168,18 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
       const desde = await get(port, '/api/recomendaciones?desde=2020-01-01');
       expect(desde.body.corrida_id).toBeNull();
       expect(desde.body.total).toBeGreaterThanOrEqual(4);
+
+      // JS-parseable but PG-hostile dates must normalize, not 500
+      const weird = await get(port, '/api/recomendaciones?desde=Dec%2025');
+      expect(weird.status).toBe(200);
+      expect((await get(port, '/api/recomendaciones?desde=not-a-date')).status).toBe(400);
+
+      // NUMERIC confidence serializes as a number, not "0.80"
+      expect(typeof body.items[0].confianza).toBe('number');
+
+      // hex/scientific strings are not integers
+      expect((await get(port, '/api/recomendaciones?limit=0x10')).status).toBe(400);
+      expect((await get(port, '/api/corridas?limit=1e2')).status).toBe(400);
     });
   });
 

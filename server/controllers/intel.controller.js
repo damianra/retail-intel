@@ -6,8 +6,10 @@ const bad = (res, msg) => res.status(400).json({ error: msg });
 // Bounded int param: undefined → default; invalid → error string.
 const intParam = (v, def, min, max) => {
   if (v == null) return def;
+  // decimal digits only — Number() silently accepts '0x10', '1e3', ' '
+  if (!/^\d+$/.test(v)) return { error: `expects an integer in [${min}, ${max}]` };
   const n = Number(v);
-  if (!Number.isInteger(n) || n < min || n > max) {
+  if (n < min || n > max) {
     return { error: `expects an integer in [${min}, ${max}]` };
   }
   return n;

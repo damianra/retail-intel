@@ -42,7 +42,8 @@ export async function listRecomendaciones(
   );
   const items = await db.all(
     `SELECT id, corrida_id, tipo, entidad_tipo, entidad_id, severidad,
-            titulo, evidencia, accion, impacto_estimado, confianza,
+            titulo, evidencia, accion, impacto_estimado,
+            confianza::float8 AS confianza,
             reglas_aplicadas, narrativa_md, created_at::text AS created_at
        FROM recomendaciones ${cond}
        ORDER BY CASE severidad WHEN 'critico' THEN 0 WHEN 'rojo' THEN 1
