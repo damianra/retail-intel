@@ -1,15 +1,57 @@
 // Graph node `leer-precios` (SPEC-04/05 pricing profile) — RO pull
-// from mercadoraiz-db for the pricing analyst: own price, principal
-// supplier cost, 90d daily sales, and per-chain competitor rows from
-// the LATEST snapshot only (append-only table — never average
-// across snapshots; `precio < precio_lista` = chain promo).
-import { openRaizDb } from '../../server/db.js';
+// for the pricing analyst: own price, principal supplier cost, 90d
+// daily sales, and per-chain competitor rows.
+// Market source (task 22): retail-radar `v_product_prices` live over
+// DATABASE_URL_RADAR joined by ean; without it, raiz's
+// `precios_competencia` LATEST snapshot only (append-only table —
+// never average across snapshots; `precio < precio_lista` = promo).
+import { openRadarDb, openRaizDb } from '../../server/db.js';
 
-export async function leerPrecios({ raiz, dias = 90 } = {}) {
+const CADENA_KEYS = [
+  ['dia', 'DIA'],
+  ['coto', 'COTO'],
+  ['carrefour', 'CARREFOUR'],
+  ['laa', 'LA_ANONIMA'],
+];
+
+// retail-radar gold view is wide (per-chain columns) — one row per
+// canonical product; NULL price = the chain does not carry the item
+// in the current snapshot (kept, excluded from math downstream).
+async function leerMercadoRadar(radar, eans) {
+  const rows = await radar.all(
+    `SELECT ean, dia_price, dia_list_price, coto_price, coto_list_price,
+            carrefour_price, carrefour_list_price, laa_price, laa_list_price
+       FROM v_product_prices WHERE ean = ANY(?::text[])`,
+    [eans],
+  );
+  const byEan = new Map(rows.map((r) => [String(r.ean), r]));
+  return (producto) => {
+    const r = byEan.get(String(producto.ean));
+    if (!r) return [];
+    const num = (v) => (v == null ? null : Number(v));
+    return CADENA_KEYS.map(([key, cadena]) => {
+      const precio = num(r[`${key}_price`]);
+      const lista = num(r[`${key}_list_price`]);
+      return {
+        cadena,
+        precio,
+        precio_lista: lista,
+        en_promo: precio != null && lista != null && precio < lista,
+        agresiva: precio != null && lista != null && precio < lista * 0.85,
+        snapshot: null, // live current state — stamped by caller
+      };
+    });
+  };
+}
+
+export async function leerPrecios({ raiz, radar, dias = 90 } = {}) {
   raiz ??= await openRaizDb();
+  // undefined → resolve from env (openRadarDb may itself return null);
+  // explicit null forces the precios_competencia fallback.
+  if (radar === undefined) radar = await openRadarDb();
   const { hoy } = await raiz.get("SELECT CURRENT_DATE::text AS hoy");
 
-  const [productos, ventas, mercado, pps] = await Promise.all([
+  const [productos, ventas, pps] = await Promise.all([
     raiz.all(
       `SELECT id, ean, nombre, sku, categoria, proveedor_id,
               stock_actual, stock_minimo, precio_venta
@@ -23,21 +65,30 @@ export async function leerPrecios({ raiz, dias = 90 } = {}) {
         GROUP BY producto_id, fecha`,
       [dias],
     ),
-    // Latest snapshot per (producto, cadena) — the doc warns never to
-    // blend snapshots, so a NULL price in the latest row means
-    // "no data" (kept, excluded from envelope/promo math below),
-    // NOT a fallback to an older snapshot.
-    raiz.all(
-      `SELECT DISTINCT ON (producto_id, cadena)
-              producto_id, cadena, precio, precio_lista, fecha_snapshot
-         FROM precios_competencia
-        ORDER BY producto_id, cadena, fecha_snapshot DESC`,
-    ),
     raiz.all(
       `SELECT producto_id, costo_unitario
          FROM producto_proveedor WHERE activo = 1 AND es_principal = 1`,
     ),
   ]);
+
+  // Latest snapshot per (producto, cadena) — the doc warns never to
+  // blend snapshots, so a NULL price in the latest row means
+  // "no data" (kept, excluded from envelope/promo math below),
+  // NOT a fallback to an older snapshot.
+  const mercado = radar
+    ? null
+    : await raiz.all(
+        `SELECT DISTINCT ON (producto_id, cadena)
+                producto_id, cadena, precio, precio_lista, fecha_snapshot
+           FROM precios_competencia
+          ORDER BY producto_id, cadena, fecha_snapshot DESC`,
+      );
+  const cadenaDe = radar
+    ? await leerMercadoRadar(
+        radar,
+        productos.map((p) => String(p.ean)).filter(Boolean),
+      )
+    : null;
 
   const ventasPor = new Map();
   for (const v of ventas) {
@@ -46,7 +97,7 @@ export async function leerPrecios({ raiz, dias = 90 } = {}) {
     ventasPor.set(v.producto_id, a);
   }
   const mercadoPor = new Map();
-  for (const m of mercado) {
+  for (const m of mercado ?? []) {
     const a = mercadoPor.get(m.producto_id) ?? [];
     a.push({
       cadena: m.cadena,
@@ -67,7 +118,9 @@ export async function leerPrecios({ raiz, dias = 90 } = {}) {
   const costoPor = new Map(pps.map((r) => [r.producto_id, r.costo_unitario]));
 
   const records = productos.map((p) => {
-    const cadenas = mercadoPor.get(p.id) ?? [];
+    const cadenas = cadenaDe
+      ? cadenaDe(p).map((c) => ({ ...c, snapshot: hoy }))
+      : mercadoPor.get(p.id) ?? [];
     const precios = cadenas.map((c) => c.precio).filter((x) => x != null);
     return {
       ...p,

@@ -1,4 +1,4 @@
-import { openDb, openRaizDb } from '../db.js';
+import { openDb, openRadarDb, openRaizDb } from '../db.js';
 import * as intel from '../models/intel.model.js';
 import * as precios from '../models/precios.model.js';
 
@@ -49,7 +49,11 @@ export async function correlacionPrecio(req, res) {
 export async function resumenPrecios(req, res) {
   const dias = intParam(req.query.dias, 90, 7, 90);
   if (dias.error) return bad(res, `dias ${dias.error}`);
-  res.json(await precios.resumenPrecios(await openRaizDb(), { dias }));
+  res.json(
+    await precios.resumenPrecios(await openRaizDb(), await openRadarDb(), {
+      dias,
+    }),
+  );
 }
 
 const ZONAS = new Set(['BAJO_MIN', 'EN_RANGO', 'SOBRE_MAX', 'SIN_DATOS']);
@@ -66,12 +70,21 @@ export async function tablaPrecios(req, res) {
     return bad(res, `zona expects one of ${[...ZONAS].join(', ')}`);
   }
   res.json(
-    await precios.tablaPrecios(await openRaizDb(), { dias, zona, limit, offset }),
+    await precios.tablaPrecios(await openRaizDb(), await openRadarDb(), {
+      dias,
+      zona,
+      limit,
+      offset,
+    }),
   );
 }
 
 export async function cadenasPrecios(req, res) {
   const dias = intParam(req.query.dias, 90, 7, 90);
   if (dias.error) return bad(res, `dias ${dias.error}`);
-  res.json(await precios.cadenasPrecios(await openRaizDb(), { dias }));
+  res.json(
+    await precios.cadenasPrecios(await openRaizDb(), await openRadarDb(), {
+      dias,
+    }),
+  );
 }

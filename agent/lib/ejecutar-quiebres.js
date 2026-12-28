@@ -34,6 +34,7 @@ export function candidateHash(candidatos, mode = 'full') {
 export async function ejecutarQuiebres({
   db,
   raiz,
+  radar,
   leer = leerQuiebres,
   detectar = detectarPatrones,
   retrieve = retrieveContexto,
@@ -91,7 +92,7 @@ export async function ejecutarQuiebres({
     }
     lap('reindex');
 
-    const estado = await leer(raiz);
+    const estado = await leer({ raiz, radar });
     lap('leer_quiebres');
     const { candidatos } = detectar(estado);
     lap('detectar_patrones');

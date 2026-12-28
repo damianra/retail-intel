@@ -3,7 +3,14 @@
 // narration at 20 candidates, --limit N overrides. Idempotent per
 // candidate_hash: unchanged input → corrida 'ok' with 0 new recs.
 import 'dotenv/config';
-import { closeDb, closeRaizDb, openDb, openRaizDb } from '../server/db.js';
+import {
+  closeDb,
+  closeRadarDb,
+  closeRaizDb,
+  openDb,
+  openRadarDb,
+  openRaizDb,
+} from '../server/db.js';
 import { ejecutarQuiebres } from './lib/ejecutar-quiebres.js';
 import { PERFILES } from './perfiles.js';
 
@@ -30,10 +37,12 @@ if (limit !== null && (!Number.isInteger(limit) || limit < 1)) {
 
 const db = await openDb();
 const raiz = await openRaizDb();
+const radar = await openRadarDb(); // null when unconfigured → mock fallback
 try {
   const r = await ejecutarQuiebres({
     db,
     raiz,
+    radar,
     leer: spec.leer,
     detectar: spec.detectar,
     agente: spec.agente,
@@ -56,6 +65,7 @@ try {
   console.error(`agent run failed: ${err}`);
   process.exitCode = 1;
 } finally {
+  await closeRadarDb();
   await closeRaizDb();
   await closeDb();
 }

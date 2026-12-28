@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { afterAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
-import { closeDb, closeRaizDb, openDb, openRaizDb } from './db.js';
+import {
+  closeDb,
+  closeRadarDb,
+  closeRaizDb,
+  openDb,
+  openRaizDb,
+} from './db.js';
 import {
   correlacionPrecioQuiebres,
   heatmapQuiebres,
@@ -14,6 +20,7 @@ import {
 // internal openDb returns — endpoint reads land in this schema.
 await openDb({ searchPath: 't_api' });
 afterAll(async () => {
+  await closeRadarDb();
   await closeRaizDb();
   await closeDb(true);
 });

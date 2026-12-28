@@ -28,6 +28,26 @@ export const AUTH_TABLES = ['usuarios'];
 
 export const INTEL_DBS = ['retail_intel', 'retail_intel_test'];
 
+// Tables/views the RO user reads on the retail-radar DWH (task 22) —
+// gold views + the raw tables the views and history queries need.
+// Provisioning runs only when DATABASE_URL_RADAR_ADMIN is set.
+export const RADAR_RO_TABLES = [
+  'v_product_prices',
+  'v_price_daily',
+  'v_ean_price_gap',
+  'v_oos_now',
+  'v_promo_now',
+  'v_assortment',
+  'v_promo_intensity',
+  'price_snapshots',
+  'products',
+  'product_matches',
+  'chain_products',
+  'chains',
+  'chain_locations',
+  'promo_signals',
+];
+
 const IDENT_RE = /^[a-z][a-z0-9_]*$/;
 // Strict quoting for role/table names (must be plain identifiers).
 const qident = (s) => {
@@ -61,6 +81,20 @@ export function raizTarget() {
     process.env.DATABASE_URL_RAIZ ||
       'postgres://retail_intel_ro:dev-local-2026@localhost:5432/mercadoraiz-db',
   );
+  return {
+    host: url.hostname,
+    port: url.port || '5432',
+    dbname: url.pathname.slice(1),
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+  };
+}
+
+// Radar RO credentials come from DATABASE_URL_RADAR — returns null
+// when unset (the source is optional: precios_competencia fallback).
+export function radarTarget() {
+  if (!process.env.DATABASE_URL_RADAR) return null;
+  const url = new URL(process.env.DATABASE_URL_RADAR);
   return {
     host: url.hostname,
     port: url.port || '5432',
@@ -110,10 +144,13 @@ export async function ensureRole(client, name, password) {
   }
 }
 
-export async function grantReadOnly(client, { dbname, role, ownerRole }) {
+export async function grantReadOnly(
+  client,
+  { dbname, role, ownerRole, tables = RO_TABLES },
+) {
   await client.query(`GRANT CONNECT ON DATABASE ${qname(dbname)} TO ${qident(role)}`);
   await client.query(`GRANT USAGE ON SCHEMA public TO ${qident(role)}`);
-  for (const table of RO_TABLES) {
+  for (const table of tables) {
     // Tables are only granted when present — mercadoraiz-db may not be
     // seeded yet on a fresh cluster.
     const { rows } = await client.query('SELECT to_regclass($1) AS t', [
@@ -221,6 +258,47 @@ export async function initdb() {
     }
   } finally {
     await adminClient.end();
+  }
+
+  // retail-radar DWH (task 22): provision the RO role there when
+  // DATABASE_URL_RADAR_ADMIN points at an admin role on that cluster
+  // — a different host from the local admin connection above.
+  const radar = radarTarget();
+  if (radar && process.env.DATABASE_URL_RADAR_ADMIN) {
+    const radarAdmin = new Client({
+      connectionString: process.env.DATABASE_URL_RADAR_ADMIN,
+    });
+    await radarAdmin.connect();
+    try {
+      await ensureRole(radarAdmin, radar.user, radar.password);
+      console.log(`= role ${radar.user} (retail-radar)`);
+      const grantsClient = new Client({
+        connectionString: (() => {
+          const u = new URL(process.env.DATABASE_URL_RADAR_ADMIN);
+          u.pathname = `/${radar.dbname}`;
+          return u.toString();
+        })(),
+      });
+      await grantsClient.connect();
+      try {
+        await grantReadOnly(grantsClient, {
+          dbname: radar.dbname,
+          role: radar.user,
+          ownerRole: new URL(process.env.DATABASE_URL_RADAR_ADMIN).username,
+          tables: RADAR_RO_TABLES,
+        });
+        console.log(`= SELECT granted on ${radar.dbname} → ${radar.user}`);
+      } finally {
+        await grantsClient.end();
+      }
+    } finally {
+      await radarAdmin.end();
+    }
+  } else if (radar) {
+    console.log(
+      `~ DATABASE_URL_RADAR set but no DATABASE_URL_RADAR_ADMIN — ` +
+        `skipping RO role provisioning on ${radar.dbname}`,
+    );
   }
 
   await applySchemaTo('retail_intel_test');

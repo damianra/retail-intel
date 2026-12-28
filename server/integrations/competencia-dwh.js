@@ -34,7 +34,15 @@ export const FECHA_SNAPSHOT_COMPETENCIA = '2026-11-20';
 const timeoutMs = () => Number(process.env.COMPETENCIA_DWH_TIMEOUT_MS) || 10_000;
 const urlDwh = () => process.env.COMPETENCIA_DWH_URL;
 
-export const fuenteCompetencia = () => (urlDwh() ? 'dwh' : 'csv-simulado');
+// Source label — 'radar-pg' when the direct RO pool is configured
+// (task 22: the real DWH integration lives in db.js/leer-precios,
+// this client remains the dev/simulated fallback).
+export const fuenteCompetencia = () =>
+  process.env.DATABASE_URL_RADAR
+    ? 'radar-pg'
+    : urlDwh()
+      ? 'dwh'
+      : 'csv-simulado';
 
 // CSV line split honoring quoted fields (RFC-4180: commas inside
 // "..." do not separate; "" escapes a quote).
