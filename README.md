@@ -26,6 +26,7 @@ Ollama for LLM/embeddings; the batch agent (`agent/`) composes its five nodes as
 | `npm run initdb` | Create `retail_intel`(+`_test`), RO role + grants, schema + seed |
 | `npm run seed` | Seed empty domain tables |
 | `npm run agent` | Run the analyst graph once (SPEC-05); `--demo` caps narration at 20 candidates, `--limit N` overrides; idempotent per `candidate_hash` — unchanged input → 0 new recommendations |
+| `npm run agent:schedule` | Batch scheduler (SPEC-06): `AGENT_CRON` (default `0 6 * * *`, local time) triggers runs under a PG advisory lock — overlapping schedulers can never double-run; `AGENT_CRON=off` or `AGENT_SCHEDULER_DISABLED=1` disables |
 | `npm run rag:reindex` | Re-embed changed knowledge docs (SPEC-04) |
 
 ## Dev environment
