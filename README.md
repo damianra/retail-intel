@@ -25,8 +25,8 @@ Ollama for LLM/embeddings; the batch agent (`agent/`) composes its five nodes as
 | `npm run test:e2e` | Playwright suite (Chromium) |
 | `npm run initdb` | Create `retail_intel`(+`_test`), RO role + grants, schema + seed |
 | `npm run seed` | Seed empty domain tables |
-| `npm run agent` | Run the analyst graph once (SPEC-05); `--demo` caps narration at 20 candidates, `--limit N` overrides; idempotent per `candidate_hash` — unchanged input → 0 new recommendations |
-| `npm run agent:schedule` | Batch scheduler (SPEC-06): `AGENT_CRON` (default `0 6 * * *`, local time) triggers runs under a PG advisory lock — overlapping schedulers can never double-run; `AGENT_CRON=off` or `AGENT_SCHEDULER_DISABLED=1` disables |
+| `npm run agent` | Run an analyst graph once (SPEC-05); `--agente quiebres\|precios` picks the node-set profile (Q3), `--demo` caps narration at 20 candidates, `--limit N` overrides; idempotent per `candidate_hash` — unchanged input → 0 new recommendations |
+| `npm run agent:schedule` | Batch scheduler (SPEC-06): `AGENT_CRON` (default `0 6 * * *`, local time) + `AGENT_CRON_PRECIOS` (default `30 6 * * *`) trigger per-profile runs under a PG advisory lock — overlapping schedulers can never double-run; `off`/`AGENT_SCHEDULER_DISABLED=1` disables |
 | `npm run rag:reindex` | Re-embed changed knowledge docs (SPEC-04) |
 
 ## Dev environment
@@ -93,6 +93,9 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `GET /api/intel/quiebres/top?dias=&limit=` | worst OOS-rate products + evidence |
 | `GET /api/intel/quiebres/proveedores?dias=` | per-supplier OOS, agreed lead, delivery range, reliability |
 | `GET /api/intel/quiebres/correlacion-precio?dias=` | `{producto, Δprecio%, Δoos}` scatter points |
+| `GET /api/intel/precios/resumen?dias=` | zone distribution (BAJO_MIN/EN_RANGO/SOBRE_MAX/SIN_DATOS), mean index, promo pressure, margin upside |
+| `GET /api/intel/precios/tabla?dias=&zona=&limit=&offset=` | per-product market position: price, min/max, index, zone, chain promos |
+| `GET /api/intel/precios/cadenas?dias=` | per-chain coverage, cheapest-wins, promo counts, relative price |
 | `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history; `llm` flag + per-item `votos_utiles`/`votos_no_utiles`/`mi_voto` |
 | `POST /api/recomendaciones/:id/feedback` | `{util: bool, comentario?}` (zod → 422) — **upsert** per (rec, user): a voter can flip or add a comment later instead of 409ing on duplicates |
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |

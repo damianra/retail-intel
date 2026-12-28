@@ -13,8 +13,12 @@ import {
   fechasVentana,
   seriePosicionStock,
 } from '../lib/stock-serie.js';
+import {
+  estadisticasDemanda,
+  indicePrecio,
+  posicionPrecio,
+} from '../lib/demanda.js';
 
-const HALF_LIFE_DIAS = 30;
 const DIAS_BUFFER = 7;
 const TASA_OOS_ROJA = 0.15;
 const SISTEMICO_MIN_PRODUCTOS = 3;
@@ -26,20 +30,6 @@ const SEVS = ['verde', 'amarillo', 'rojo', 'critico'];
 
 const r2 = (n) => (n == null || !Number.isFinite(n) ? null : Number(n.toFixed(2)));
 const r4 = (n) => (n == null || !Number.isFinite(n) ? null : Number(n.toFixed(4)));
-
-// Price zone vs the market range (same semantics as mercado-raiz's
-// posicionPrecio/indicePrecio — one truth for competitiveness).
-function posicionPrecio(precio, min, max) {
-  if (precio == null || min == null || max == null) return 'SIN_DATOS';
-  if (precio <= min) return 'BAJO_MIN';
-  if (precio > max) return 'SOBRE_MAX';
-  return 'EN_RANGO';
-}
-
-const indicePrecio = (precio, min) =>
-  precio == null || min == null || min === 0
-    ? null
-    : Math.round((precio / min) * 1000) / 10;
 
 // Daily own-price series over the window: `preciosHistorial` rows
 // hold precio_anterior→precio_nuevo per change date; the current
@@ -103,34 +93,7 @@ function analizar(p, fechas, dias) {
 
   // EWMA demand over eligible days (quiebre days excluded — they are
   // not zero demand, they are no shelf).
-  let wSum = 0, dSum = 0;
-  const elegibles = [];
-  for (let i = 0; i < serie.length; i++) {
-    if (quiebreIdx.has(i)) continue;
-    const w = 0.5 ** ((serie.length - 1 - i) / HALF_LIFE_DIAS);
-    wSum += w;
-    dSum += w * serie[i];
-    elegibles.push(serie[i]);
-  }
-  const demanda = wSum > 0 ? dSum / wSum : 0;
-  const n = elegibles.length;
-  const media = n > 0 ? elegibles.reduce((a, b) => a + b, 0) / n : 0;
-  const desvio =
-    n > 0 ? Math.sqrt(elegibles.reduce((s, v) => s + (v - media) ** 2, 0) / n) : 0;
-  let tendencia = 0;
-  if (n > 1) {
-    const xs = [], ys = [];
-    for (let i = 0; i < serie.length; i++) {
-      if (!quiebreIdx.has(i)) {
-        xs.push(i);
-        ys.push(serie[i]);
-      }
-    }
-    const xm = xs.reduce((a, b) => a + b, 0) / n;
-    const num = xs.reduce((s, x, i) => s + (x - xm) * (ys[i] - media), 0);
-    const den = xs.reduce((s, x) => s + (x - xm) ** 2, 0);
-    tendencia = den > 0 ? num / den : 0;
-  }
+  const { demanda, desvio, cv, tendencia } = estadisticasDemanda(serie, quiebreIdx);
 
   // Real vs agreed lead: without purchase orders, the replenishment
   // lag proxy is the mean quiebre-episode duration (stock-0 →
@@ -168,7 +131,7 @@ function analizar(p, fechas, dias) {
     durMedia,
     demanda,
     desvio,
-    cv: media > 0 ? desvio / media : null,
+    cv,
     tendencia,
     cobertura,
     tasaOos: posiciones ? diasQ / fechas.length : null,

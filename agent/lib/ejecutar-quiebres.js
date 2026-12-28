@@ -41,12 +41,13 @@ export async function ejecutarQuiebres({
   persistir = persistirRecomendaciones,
   limit = null,
   mode = 'full',
+  agente = AGENTE,
 }) {
   const t0 = Date.now();
   const ms = {};
   const { rows } = await db.run(
     "INSERT INTO corridas (agente, estado) VALUES (?, 'running') RETURNING id",
-    [AGENTE],
+    [agente],
   );
   const corridaId = rows[0].id;
   const metadata = { mode };
@@ -103,7 +104,7 @@ export async function ejecutarQuiebres({
       `SELECT metadata->>'candidate_hash' AS hash FROM corridas
         WHERE agente = ? AND estado = 'ok' AND id <> ?
         ORDER BY id DESC LIMIT 1`,
-      [AGENTE, corridaId],
+      [agente, corridaId],
     );
     if (prev?.hash === hash) {
       metadata.ms_por_nodo = ms;

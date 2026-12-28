@@ -222,20 +222,20 @@ function RecCard({ rec }) {
   );
 }
 
-export default function RecsPanel() {
+export default function RecsPanel({ tipo } = {}) {
   const [sev, setSev] = useState(null);
   const [state, setState] = useState({ data: null, error: null });
 
   useEffect(() => {
     let alive = true;
     setState({ data: null, error: null });
-    getRecomendaciones({ severidad: sev ?? undefined, limit: 50 })
+    getRecomendaciones({ tipo, severidad: sev ?? undefined, limit: 50 })
       .then((data) => alive && setState({ data, error: null }))
       .catch((e) => alive && setState({ data: null, error: e.message }));
     return () => {
       alive = false;
     };
-  }, [sev]);
+  }, [sev, tipo]);
 
   return (
     <section className="rounded-2xl bg-white p-6 ring-1 ring-slate-200 shadow-sm">

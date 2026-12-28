@@ -11,6 +11,7 @@ import {
 } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
+import Precios from './pages/Precios.jsx';
 import Quiebres from './pages/Quiebres.jsx';
 import Reglas from './pages/Reglas.jsx';
 
@@ -97,10 +98,16 @@ export default function App() {
     page = <Login onLogin={setUsuario} />;
   } else if (path === '/' || path === '') {
     page = <Home />;
-  } else if (path === '/intel/quiebres' || path === '/intel/reglas') {
+  } else if (
+    path === '/intel/quiebres' ||
+    path === '/intel/precios' ||
+    path === '/intel/reglas'
+  ) {
     page = sessionChecked ? (
       path === '/intel/quiebres' ? (
         <Quiebres />
+      ) : path === '/intel/precios' ? (
+        <Precios />
       ) : (
         <Reglas usuario={usuario} />
       )
@@ -114,6 +121,7 @@ export default function App() {
   const links = [
     { href: '/', label: 'Home' },
     { href: '/intel/quiebres', label: 'Stockouts' },
+    { href: '/intel/precios', label: 'Pricing' },
     { href: '/intel/reglas', label: 'Rules' },
   ];
 
