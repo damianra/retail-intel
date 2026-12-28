@@ -14,7 +14,11 @@ const RANGES = [
 function parseField(field, [min, max], name) {
   const values = new Set();
   for (const part of field.split(',')) {
-    const [rangePart, stepStr] = part.split('/');
+    const segs = part.split('/');
+    if (part === '' || segs.length > 2) {
+      throw new Error(`invalid element in ${name} field: "${part}"`);
+    }
+    const [rangePart, stepStr] = segs;
     const step = stepStr == null ? 1 : Number(stepStr);
     if (!Number.isInteger(step) || step < 1) {
       throw new Error(`invalid step in ${name} field: ${part}`);
@@ -24,7 +28,11 @@ function parseField(field, [min, max], name) {
     if (rangePart === '*') {
       [lo, hi] = [min, max];
     } else if (rangePart.includes('-')) {
-      [lo, hi] = rangePart.split('-').map(Number);
+      const m = rangePart.split('-');
+      if (m.length !== 2 || m[0] === '' || m[1] === '') {
+        throw new Error(`invalid range in ${name} field: ${part}`);
+      }
+      [lo, hi] = m.map(Number);
     } else {
       lo = Number(rangePart);
       // `a/n` means "starting at a, every n" → through max
@@ -64,7 +72,8 @@ export function cronMatches(expr, date = new Date()) {
 // the tick loop uses cronMatches directly).
 export function nextCron(expr, from = new Date()) {
   const t = new Date(Math.floor(from.getTime() / 60000) * 60000 + 60000);
-  const limit = t.getTime() + 366 * 86400000;
+  // 5-year window covers the longest gap of a valid expr (Feb 29).
+  const limit = t.getTime() + 5 * 366 * 86400000;
   while (t.getTime() < limit) {
     if (cronMatches(expr, t)) return new Date(t);
     t.setMinutes(t.getMinutes() + 1);

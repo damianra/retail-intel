@@ -41,6 +41,15 @@ describe('parseCron / cronMatches', () => {
     expect(() => parseCron('0 6 * *')).toThrow('5 fields');
     expect(() => parseCron('99 * * * *')).toThrow('invalid range');
     expect(() => parseCron('*/0 * * * *')).toThrow('invalid step');
+    expect(() => parseCron('0 6,,18 * * *')).toThrow('invalid element');
+    expect(() => parseCron('-5 * * * *')).toThrow('invalid range');
+    expect(() => parseCron('1-2-3 * * * *')).toThrow('invalid range');
+    expect(() => parseCron('5/2/3 * * * *')).toThrow('invalid element');
+  });
+
+  it('nextCron spans the Feb-29 gap', () => {
+    const next = nextCron('0 6 29 2 *', d(2027, 3, 1, 0, 0));
+    expect(next).toEqual(d(2028, 2, 29, 6, 0));
   });
 
   it('nextCron finds the next matching minute', () => {
