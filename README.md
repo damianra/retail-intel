@@ -12,7 +12,7 @@ recommendations with a small local LLM. Dashboards, not chat.
 
 React + Vite + Tailwind (front), Node + Express MVC (API),
 PostgreSQL (`retail_intel` DB on the `mercadoraiz-db` container),
-Ollama for LLM/embeddings, LangGraph.js for the batch agent (`agent/`).
+Ollama for LLM/embeddings; the batch agent (`agent/`) composes its five nodes as a plain async sequence — `corridas` records run state.
 
 ## Commands
 
@@ -25,7 +25,7 @@ Ollama for LLM/embeddings, LangGraph.js for the batch agent (`agent/`).
 | `npm run test:e2e` | Playwright suite (Chromium) |
 | `npm run initdb` | Create `retail_intel`(+`_test`), RO role + grants, schema + seed |
 | `npm run seed` | Seed empty domain tables |
-| `npm run agent` | Run the analyst graph once (SPEC-05) |
+| `npm run agent` | Run the analyst graph once (SPEC-05); `--demo` caps narration at 20 candidates, `--limit N` overrides; idempotent per `candidate_hash` — unchanged input → 0 new recommendations |
 | `npm run rag:reindex` | Re-embed changed knowledge docs (SPEC-04) |
 
 ## Dev environment
@@ -54,5 +54,5 @@ to `.env` and adjust.
   `rag.js` — chunking/reindex/retrieval over pgvector)
 - `data/` — `articles_sample.csv`, the retail-radar extract that
   mocks the competitor DWH when `COMPETENCIA_DWH_URL` is unset
-- `agent/` — batch analyst graph (LangGraph.js) + RAG reindex
+- `agent/` — batch analyst graph: `nodes/` (leer-quiebres → detectar-patrones → retrieve-contexto → narrar-recomendaciones → persistir), `lib/ejecutar-quiebres.js` orchestrator + `run.js` CLI, RAG reindex
 - `e2e/` — Playwright specs · `test/` — API contract tests
