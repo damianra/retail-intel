@@ -113,6 +113,22 @@ enforces the same gate). Any signed-in user can submit a proposal;
 approving materializes the `knowledge_docs` doc and re-indexes it
 into the analyst's context.
 
+
+## Deploy (SPEC-12)
+
+**Target: EC2 `t3.large`/`t3.xlarge` CPU-only.** `Dockerfile` is
+multi-stage (build `dist/` → `node server/index.js` serves API+front,
+non-root, healthcheck on `/api/health`). `docker-compose.yml` runs
+`app` + `agent` (scheduler, same image, `AGENT_CRON`) + `ollama` CPU
+container + a one-shot `ollama-pull` for `OLLAMA_MODEL`/`EMBED_MODEL`.
+Postgres `mercadoraiz-db` stays external — set `DATABASE_URL_INTEL`,
+`DATABASE_URL_RAIZ`, `DATABASE_URL_AUTH`, `JWT_SECRET` in `.env`.
+
+    podman build --format docker -t retail-intel .   # or docker compose up -d
+
+Verified standalone: image boots with env vars → `/api/health` ok,
+JWT login + authed endpoints + `dist/` serving all work.
+
 ## Dashboard (SPEC-08)
 
 `/intel/quiebres` — stockouts dashboard behind auth: scorecard

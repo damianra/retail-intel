@@ -492,7 +492,7 @@ self-modification:
 | 17 | Run metrics + `/metrics` ✅ | SPEC-10 | P1 | 9 |
 | 18 | Golden dataset + `npm run eval` ✅ | SPEC-10 | P1 | 8 |
 | 19 | Approver role (APROBADOR) + approval UX ✅ | SPEC-09/11 | P1 | 16 |
-| 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) | SPEC-12 | P2 | 1 |
+| 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) ✅ | SPEC-12 | P2 | 1 |
 | 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) | SPEC-04/05 | P2 | all P0-P1 |
 | 22 | Real retail-radar DWH integration (remove mock) | SPEC-03 | P2 | 3 |
 | 23 | Trends/alerts/executive dashboards | SPEC-08 | P3 | 21,22 |
