@@ -9,6 +9,7 @@ try {
   const fb = await db.get(
     `SELECT count(*)::int AS votos,
             count(*) FILTER (WHERE util)::int AS utiles,
+            count(DISTINCT recomendacion_id) FILTER (WHERE util)::int AS recs_utiles,
             count(DISTINCT recomendacion_id)::int AS recs_votadas,
             count(*) FILTER (WHERE comentario IS NOT NULL AND comentario <> '')::int AS con_comentario
        FROM recomendacion_feedback`,
@@ -28,8 +29,8 @@ try {
   const r = evaluarFinetuning({
     votos: fb.votos,
     utiles: fb.utiles,
+    recs_utiles: fb.recs_utiles,
     recs_votadas: fb.recs_votadas,
-    llamadas: llm.llamadas,
     json_ok: llm.json_ok,
     json_fallidos: llm.json_fallidos,
     fallbacks: llm.fallbacks,
@@ -44,6 +45,7 @@ try {
           recomendaciones: recs.n,
           votos: fb.votos,
           utiles: fb.utiles,
+          recs_utiles: fb.recs_utiles,
           recs_votadas: fb.recs_votadas,
           con_comentario: fb.con_comentario,
         },

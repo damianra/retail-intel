@@ -17,7 +17,7 @@ cheap to fix without training.
 | --- | --- | --- | --- |
 | Labeled dataset | **2 votes** (1 útil) across 2 recs | ≥300 votes | no — 150× short |
 | Contract failures | 82% valid JSON (9/11), 2 template fallbacks | <90% sustained | flagged — watch item, not a training signal |
-| Acceptance | 50% (2 votes) | <60% **with** ≥50 votes | no — below minimum volume to mean anything |
+| Acceptance | 50% of voted recs útil (n=2) | <60% **with** ≥50 voted recs | no — below minimum volume to mean anything |
 | Golden eval (task 18) | 100% deterministic accuracy (9 cases) | — | healthy |
 
 18 LLM calls / 24 recs / 15 OK corridas so far — tiny sample.
@@ -42,7 +42,8 @@ cheap to fix without training.
 
 1. **Dataset gate** — ≥300 labeled votes.
 2. **Any quality trigger** — valid-JSON rate <90% sustained, or
-   acceptance <60% with ≥50 votes.
+   acceptance <60% with ≥50 voted recs (SPEC-10.4's rec-level KPI:
+   `recs_utiles / recs_votadas`, same as `/api/metrics`).
 
 Re-run after feedback accumulates (target: quarterly, or whenever
 `/api/metrics` shows acceptance slipping under 60% at volume).

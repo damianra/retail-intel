@@ -17,10 +17,12 @@ export const JSON_RATE_FLOOR = 0.9;
 export const ACEPTACION_FLOOR = 0.6;
 export const ACEPTACION_MIN_VOTOS = 50;
 
-export function evaluarFinetuning({ votos, utiles, recs_votadas, llamadas, json_ok, json_fallidos, fallbacks }) {
+export function evaluarFinetuning({ votos, utiles, recs_utiles, recs_votadas, json_ok, json_fallidos, fallbacks }) {
   const jsonRate =
     json_ok + json_fallidos > 0 ? json_ok / (json_ok + json_fallidos) : null;
-  const aceptacion = recs_votadas > 0 ? utiles / votos : null;
+  // SPEC-10.4 KPI is rec-level: % of voted recs marked util at least
+  // once — same formula as metrics.model.js, not the vote share.
+  const aceptacion = recs_votadas > 0 ? recs_utiles / recs_votadas : null;
 
   const checks = [
     {
@@ -45,12 +47,12 @@ export function evaluarFinetuning({ votos, utiles, recs_votadas, llamadas, json_
       valor:
         aceptacion == null
           ? 'sin votos'
-          : `${(aceptacion * 100).toFixed(0)}% util (${votos} votos)`,
-      umbral: `< ${ACEPTACION_FLOOR * 100}% with >= ${ACEPTACION_MIN_VOTOS} votes`,
+          : `${(aceptacion * 100).toFixed(0)}% recs útiles (${recs_votadas} votadas)`,
+      umbral: `< ${ACEPTACION_FLOOR * 100}% with >= ${ACEPTACION_MIN_VOTOS} voted recs`,
       suficiente:
         aceptacion != null &&
         aceptacion < ACEPTACION_FLOOR &&
-        votos >= ACEPTACION_MIN_VOTOS,
+        recs_votadas >= ACEPTACION_MIN_VOTOS,
       nota: 'low acceptance only counts once there is enough volume to mean anything',
     },
   ];
