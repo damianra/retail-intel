@@ -70,7 +70,7 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
     expect(r.titulo).toContain('Leche Entera');
     expect(r.accion).toBeTruthy();
     expect(r.confianza).toBe(0.72);
-    // los campos determinísticos nunca vienen del modelo
+    // deterministic fields never come from the model
     expect(r.tipo).toBe('riesgo_quiebre');
     expect(r.severidad).toBe('amarillo');
     expect(r.evidencia).toHaveLength(6);
