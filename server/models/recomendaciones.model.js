@@ -16,7 +16,7 @@ export async function listRecomendaciones(
   const params = [];
   if (!corridaId && !desde) {
     const ultima = await ultimaCorridaOk(db);
-    if (!ultima) return { corrida_id: null, total: 0, items: [] };
+    if (!ultima) return { corrida_id: null, llm: null, total: 0, items: [] };
     corridaId = ultima.id;
   }
   if (corridaId) {
