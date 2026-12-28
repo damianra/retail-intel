@@ -165,6 +165,32 @@ describe('Tendencias page', () => {
     expect(screen.getByText('No runs')).toBeInTheDocument();
   });
 
+  it('renders a running corrida (fin null) without crashing', async () => {
+    getHeatmapQuiebres.mockResolvedValue(HEATMAP);
+    getTendenciasPrecios.mockResolvedValue(TRENDS);
+    getCorridas.mockResolvedValue({
+      total: 3,
+      items: [
+        ...CORRIDAS.items,
+        {
+          id: 99,
+          agente: 'analista-precios',
+          inicio: '2026-12-28T11:00:00',
+          fin: null,
+          estado: 'running',
+          recomendaciones_generadas: 0,
+        },
+      ],
+    });
+    render(<Tendencias />);
+    await waitFor(() =>
+      expect(
+        screen.getByText('Recommendations generated per run'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getAllByText(/precios/).length).toBeGreaterThan(0);
+  });
+
   it('surfaces API errors', async () => {
     getHeatmapQuiebres.mockRejectedValue(new Error('boom'));
     getTendenciasPrecios.mockResolvedValue(TRENDS);

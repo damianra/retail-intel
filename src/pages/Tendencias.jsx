@@ -187,16 +187,18 @@ export default function Tendencias() {
   const runs = useMemo(() => {
     const items = corridas.data?.items;
     if (!items?.length) return null;
+    // Running corridas have fin=null — fall back to inicio for the day key.
+    const fecha = (c) => (c.fin ?? c.inicio)?.slice(0, 10);
     const porAgente = new Map();
     for (const c of [...items].reverse()) {
       const a = porAgente.get(c.agente) ?? { agente: c.agente, puntos: [] };
       a.puntos.push({
-        fecha: c.fin?.slice(0, 10) ?? `#${c.id}`,
+        fecha: fecha(c) ?? `#${c.id}`,
         recs: c.recomendaciones_generadas,
       });
       porAgente.set(c.agente, a);
     }
-    const labels = [...new Set(items.map((c) => c.fin?.slice(0, 10)))].sort();
+    const labels = [...new Set(items.map(fecha).filter(Boolean))].sort();
     return {
       labels,
       series: [...porAgente.values()].map((a, i) => {
