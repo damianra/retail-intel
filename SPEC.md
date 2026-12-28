@@ -477,7 +477,7 @@ self-modification:
 | 5 | Knowledge docs v1 (seed) ✅ | SPEC-04 | P0 | 2 |
 | 6 | `rag:reindex` + retrieval with filters ✅ | SPEC-04 | P0 | 4,5 |
 | 7 | Graph: leer-quiebres + detectar-patrones ✅ | SPEC-05 | P0 | 3 |
-| 8 | Graph: retrieve + narrate + persist (zod contract) | SPEC-05 | P0 | 6,7 |
+| 8 | Graph: retrieve + narrate + persist (zod contract) ✅ | SPEC-05 | P0 | 6,7 |
 | 9 | `npm run agent` + persisted runs + idempotency | SPEC-05/06 | P0 | 8 |
 | 10 | Read endpoints (stockouts + recommendations) | SPEC-07 | P0 | 9 |
 | 11 | JWT auth reusing mercadoraiz-db users | SPEC-11 | P0 | 3 |
