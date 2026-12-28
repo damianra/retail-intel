@@ -7,6 +7,7 @@
     "api": "node server/index.js",
     "dev:api": "node --watch server/index.js",
     "seed": "node server/seed.js",
+    "initdb": "node server/initdb.js",
     "test": "vitest run",
     "dev": "vite",
     "build": "vite build",
