@@ -87,7 +87,7 @@ const wrap = (queryFn) => ({
  * schema inside retail_intel_test — the old ':memory:' per file.
  * `closeDb(true)` drops it.
  */
-export async function openDb({ searchPath, connString, sembrar = true } = {}) {
+export async function openDb({ searchPath, connString, withSeed = true } = {}) {
   if (state) return state;
   opening ??= (async () => {
     if (searchPath && !IDENT_RE.test(searchPath)) {
@@ -95,7 +95,9 @@ export async function openDb({ searchPath, connString, sembrar = true } = {}) {
     }
     const pool = new Pool({
       connectionString: connString ?? connectionString(),
-      ...(searchPath ? { options: `-c search_path=${searchPath}` } : {}),
+      // `,public` keeps extension types (vector) and shared objects
+      // resolvable inside the isolated test schema.
+      ...(searchPath ? { options: `-c search_path=${searchPath},public` } : {}),
     });
     // DDL lock (advisory, cluster-wide): tests open parallel schemas
     // and closeDb drops them with CASCADE — a concurrent DROP can
@@ -136,7 +138,7 @@ export async function openDb({ searchPath, connString, sembrar = true } = {}) {
         client.release();
       }
     };
-    if (sembrar) {
+    if (withSeed) {
       for (const [table, rows] of Object.entries(seedData)) {
         await seedIfEmpty(db, table, rows);
       }
@@ -183,7 +185,7 @@ export async function closeDb(dropSchema = false) {
   state = undefined;
   opening = undefined;
   if (dropSchema) {
-    const schema = options.match(/search_path=(\S+)/)?.[1];
+    const schema = options.match(/search_path=([a-z][a-z0-9_]*)/)?.[1];
     if (schema && IDENT_RE.test(schema)) {
       // Same DDL lock as openDb: the DROP CASCADE races with another
       // parallel test file's schema.sql.

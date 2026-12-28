@@ -5,7 +5,7 @@ import { seedData } from './seed-data.js';
 // Seeds every table that is still empty (schema.sql already ran in
 // openDb). Domains that need a re-seed truncate first — see
 // mercado-raiz's seed.js for that pattern.
-const db = await openDb({ sembrar: false });
+const db = await openDb({ withSeed: false });
 for (const [table, rows] of Object.entries(seedData)) {
   await seedIfEmpty(db, table, rows);
   const { c } = await db.get(`SELECT COUNT(*) AS c FROM ${table}`);

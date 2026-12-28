@@ -471,7 +471,7 @@ self-modification:
 | Order | Task | SPEC | P | Depends on |
 |---|---|---|---|---|
 | 1 | Repo skeleton + AGENTS.md + tooling ✅ | SPEC-01 | P0 | — |
-| 2 | `initdb` + schema + pgvector + RO user | SPEC-02 | P0 | 1 |
+| 2 | `initdb` + schema + pgvector + RO user ✅ | SPEC-02 | P0 | 1 |
 | 3 | RO client mercadoraiz-db + DWH client (real/mock) | SPEC-03 | P0 | 2 |
 | 4 | Ollama client (generate/embed, timeout, fallback) | SPEC-03 | P0 | 2 |
 | 5 | Knowledge docs v1 (seed) | SPEC-04 | P0 | 2 |
@@ -512,9 +512,9 @@ self-modification:
 
 - **Q1** New `APROBADOR_REGLAS` role or reuse an existing
   mercado-raiz role (admin/manager)? → affects SPEC-11 and seed.
-- **Q2** Does `retail_intel` live in the same `mercadoraiz-db`
-  container (as bridge-guard did) or its own container? Default: same
-  container — confirm.
+- ~~**Q2** Does `retail_intel` live in the same `mercadoraiz-db`
+  container?~~ **Resolved**: same container, implemented in SPEC-02 —
+  `initdb` creates `retail_intel` + `retail_intel_test` there.
 - **Q3** Is the pricing agent (task 21) a separate graph or the same
   graph parameterized by `agente`? Default: same graph, node set per
   profile.

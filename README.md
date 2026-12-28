@@ -23,6 +23,7 @@ Ollama for LLM/embeddings, LangGraph.js for the batch agent (`agent/`).
 | `npm run build` | Production build to `dist/` |
 | `npx vitest run` | Unit/integration suite |
 | `npm run test:e2e` | Playwright suite (Chromium) |
+| `npm run initdb` | Create `retail_intel`(+`_test`), RO role + grants, schema + seed |
 | `npm run seed` | Seed empty domain tables |
 | `npm run agent` | Run the analyst graph once (SPEC-05) |
 | `npm run rag:reindex` | Re-embed changed knowledge docs (SPEC-04) |
@@ -32,6 +33,14 @@ Ollama for LLM/embeddings, LangGraph.js for the batch agent (`agent/`).
 Requires `podman start mercadoraiz-db` (Postgres :5432) and
 `ollama serve` (:11434) for LLM-backed features. Copy `.env.example`
 to `.env` and adjust.
+
+- `npm run initdb` creates `retail_intel` + `retail_intel_test`, the
+  `retail_intel_ro` role (credentials taken from `DATABASE_URL_RAIZ`),
+  its SELECT grants on the mercadoraiz-db business tables, and applies
+  `schema.sql` + seed.
+- pgvector must be present in the `postgres:16` image — if
+  `CREATE EXTENSION vector` fails, install it once:
+  `podman exec -u root mercadoraiz-db apt-get install -y postgresql-16-pgvector`.
 
 ## Structure
 
