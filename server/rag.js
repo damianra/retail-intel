@@ -110,23 +110,26 @@ export async function reindexDocs(db, { embed = ollamaEmbed } = {}) {
   return report;
 }
 
-// Retrieval over aprobado docs only. `tipo` narrows to the doc class
-// the analysis needs (framework/playbook/criterio/regla).
+// Retrieval over aprobado docs only. `tipo` (string or string[])
+// narrows to the doc classes the analysis needs; `queryVector` skips
+// re-embedding when the caller already batched the embed call.
 export async function retrieveContext(
   db,
-  { query, tipo, k = 5, embed = ollamaEmbed } = {},
+  { query, queryVector, tipo, k = 5, embed = ollamaEmbed } = {},
 ) {
-  const [qv] = await embed(null, [query]);
+  const qv = queryVector ?? (await embed(null, [query]))[0];
   const qvSql = vecToSql(qv);
+  const tipos = Array.isArray(tipo) ? tipo : tipo ? [tipo] : null;
+  const params = tipos ? [qvSql, tipos, qvSql, k] : [qvSql, qvSql, k];
   const rows = await db.all(
     `SELECT d.slug, c.seq, c.texto, (c.embedding <=> ?::vector) AS distancia
        FROM knowledge_chunks c
        JOIN knowledge_docs d ON d.id = c.doc_id
       WHERE d.estado = 'aprobado' AND c.embedding IS NOT NULL
-        ${tipo ? 'AND d.tipo = ?' : ''}
+        ${tipos ? 'AND d.tipo = ANY(?::text[])' : ''}
       ORDER BY c.embedding <=> ?::vector
       LIMIT ?`,
-    tipo ? [qvSql, tipo, qvSql, k] : [qvSql, qvSql, k],
+    params,
   );
   const chunks = rows.map((r) => ({ ...r, cita: `[${r.slug} §${r.seq}]` }));
   const contexto = chunks.map((c) => `${c.cita}\n${c.texto}`).join('\n\n');
