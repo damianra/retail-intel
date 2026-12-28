@@ -56,7 +56,7 @@ classifies — never arithmetic or business rules*.
 |---|---|---|
 | D1 | Repo | `retail-intel`, sibling of mercado-raiz/bridge-guard; meant to couple the apps later |
 | D2 | Stack | React+Vite+Tailwind, Node+Express MVC, PostgreSQL — MetaBuilder conventions |
-| D3 | Competitor data | retail-radar DWH reachable over the network; dev may use mock CSV (`competencia-dwh.js` pattern) |
+| D3 | Competitor data | retail-radar DWH reachable over the network; dev may use mock CSV (`competencia-dwh.js` pattern). Task 22: direct RO pool to `retail_radar.v_product_prices` for the pricing path; `precios_competencia` remains the fallback + the quiebres price↔OOS correlation source (radar price history via `price_snapshots` is task-23 scope) |
 | D4 | Specialization | RAG + versioned rules + domain prompts. **No fine-tuning** until we have our own dataset |
 | D5 | Vector store | `pgvector` in the existing Postgres |
 | D6 | LLM | **small, CPU-friendly** — aimed at low-resource EC2 (see SPEC-05 §Model) |
@@ -494,7 +494,7 @@ self-modification:
 | 19 | Approver role (APROBADOR) + approval UX ✅ | SPEC-09/11 | P1 | 16 |
 | 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) ✅ | SPEC-12 | P2 | 1 |
 | 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) ✅ | SPEC-04/05 | P2 | all P0-P1 |
-| 22 | Real retail-radar DWH integration (remove mock) | SPEC-03 | P2 | 3 |
+| 22 | Real retail-radar DWH integration (remove mock) ✅ | SPEC-03 | P2 | 3 |
 | 23 | Trends/alerts/executive dashboards | SPEC-08 | P3 | 21,22 |
 | 24 | External gateway via bridge-guard (non-ROJAS queries) | — | P3 | — |
 | 25 | Re-evaluate fine-tuning with accumulated feedback | — | P3 | 15,18 |

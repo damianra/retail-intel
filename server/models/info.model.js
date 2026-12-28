@@ -1,4 +1,4 @@
-import { openDb, openRaizDb } from '../db.js';
+import { openDb, openRadarDb, openRaizDb } from '../db.js';
 
 export async function serviceInfo() {
   const db = await openDb();
@@ -13,5 +13,17 @@ export async function serviceInfo() {
   } catch {
     /* unreachable RO pool → raiz: 'down' */
   }
-  return { service: 'retail-intel', api: 'up', db: 'up', raiz, time: now };
+  // retail-radar DWH (task 22): 'up' live / 'down' unreachable /
+  // 'unset' → pricing falls back to raiz's precios_competencia.
+  let radar = 'unset';
+  const radarDb = await openRadarDb();
+  if (radarDb) {
+    try {
+      await radarDb.get('SELECT 1 AS ok');
+      radar = 'up';
+    } catch {
+      radar = 'down';
+    }
+  }
+  return { service: 'retail-intel', api: 'up', db: 'up', raiz, radar, time: now };
 }

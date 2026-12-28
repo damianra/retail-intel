@@ -1,6 +1,12 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
-import { closeAuthDb, closeDb, closeRaizDb, openDb } from './db.js';
+import {
+  closeAuthDb,
+  closeDb,
+  closeRadarDb,
+  closeRaizDb,
+  openDb,
+} from './db.js';
 
 const PORT = process.env.PORT ?? 4000;
 // DB before listen: schema + seed are applied and a down Postgres
@@ -17,7 +23,12 @@ const server = app.listen(PORT, () =>
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     server.close(async () => {
-      await Promise.allSettled([closeDb(), closeRaizDb(), closeAuthDb()]);
+      await Promise.allSettled([
+        closeDb(),
+        closeRaizDb(),
+        closeAuthDb(),
+        closeRadarDb(),
+      ]);
       process.exit(0);
     });
     // force-exit if sockets linger (keep-alive)

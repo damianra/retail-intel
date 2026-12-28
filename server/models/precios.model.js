@@ -6,8 +6,8 @@ import { analizarPrecios } from '../../agent/nodes/detectar-precios.js';
 
 const ZONAS = ['BAJO_MIN', 'EN_RANGO', 'SOBRE_MAX', 'SIN_DATOS'];
 
-async function base(raiz, dias) {
-  const { hoy, productos } = await leerPrecios({ raiz, dias });
+async function base(raiz, radar, dias) {
+  const { hoy, productos } = await leerPrecios({ raiz, radar, dias });
   const fechas = fechasVentana(hoy, dias);
   const analisis = productos.map((p) => analizarPrecios(p, fechas));
   return { hoy, analisis };
@@ -39,8 +39,8 @@ const fila = (a) => ({
   })),
 });
 
-export async function resumenPrecios(raiz, { dias = 90 } = {}) {
-  const { hoy, analisis } = await base(raiz, dias);
+export async function resumenPrecios(raiz, radar, { dias = 90 } = {}) {
+  const { hoy, analisis } = await base(raiz, radar, dias);
   const conDatos = analisis.filter((a) => a.zona !== 'SIN_DATOS');
   const porZona = Object.fromEntries(ZONAS.map((z) => [z, 0]));
   let indices = 0;
@@ -72,17 +72,18 @@ export async function resumenPrecios(raiz, { dias = 90 } = {}) {
 
 export async function tablaPrecios(
   raiz,
+  radar,
   { dias = 90, zona = null, limit = 50, offset = 0 } = {},
 ) {
-  const { hoy, analisis } = await base(raiz, dias);
+  const { hoy, analisis } = await base(raiz, radar, dias);
   let rows = analisis.map(fila);
   if (zona) rows = rows.filter((r) => r.zona === zona);
   rows.sort((a, b) => (b.indice ?? -Infinity) - (a.indice ?? -Infinity));
   return { hoy, dias, total: rows.length, rows: rows.slice(offset, offset + limit) };
 }
 
-export async function cadenasPrecios(raiz, { dias = 90 } = {}) {
-  const { hoy, analisis } = await base(raiz, dias);
+export async function cadenasPrecios(raiz, radar, { dias = 90 } = {}) {
+  const { hoy, analisis } = await base(raiz, radar, dias);
   const porCadena = new Map();
   for (const a of analisis) {
     for (const c of a.p.cadenas) {

@@ -107,6 +107,12 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 
 Param validation → `400`; empty result → `[]`.
 
+Market data source: `DATABASE_URL_RADAR` → live RO read of retail-radar's
+`v_product_prices` (task 22, joined to `productos` by EAN); unset →
+`precios_competencia` fallback table. `/api/info` reports `radar:
+up|down|unset`. Provision the RO role once:
+`DATABASE_URL_RADAR_ADMIN=postgres://admin:…@radar:5432/retail_radar npm run initdb`.
+
 ## Rules approval UX (SPEC-09)
 
 `/intel/reglas` — HITL queue for versioned business rules: estado

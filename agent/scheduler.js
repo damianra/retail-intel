@@ -10,7 +10,14 @@
 //   AGENT_SCHEDULER_DISABLED  `1|true|off` also disables (dev).
 import 'dotenv/config';
 import { fileURLToPath } from 'node:url';
-import { closeDb, closeRaizDb, openDb, openRaizDb } from '../server/db.js';
+import {
+  closeDb,
+  closeRadarDb,
+  closeRaizDb,
+  openDb,
+  openRadarDb,
+  openRaizDb,
+} from '../server/db.js';
 import { cronMatches, nextCron, parseCron } from './lib/cron.js';
 import { ejecutarQuiebres } from './lib/ejecutar-quiebres.js';
 import { PERFILES } from './perfiles.js';
@@ -70,12 +77,14 @@ if (isMain) {
 
   const db = await openDb();
   const raiz = await openRaizDb();
+  const radar = await openRadarDb();
   const runFor = (perfil) => async () => {
     const spec = PERFILES[perfil];
     const { acquired, result } = await withAdvisoryLock(db, () =>
       ejecutarQuiebres({
         db,
         raiz,
+        radar,
         leer: spec.leer,
         detectar: spec.detectar,
         agente: spec.agente,
@@ -116,6 +125,7 @@ if (isMain) {
 
   const shutdown = async () => {
     schedulers.forEach((s) => s.stop());
+    await closeRadarDb();
     await closeRaizDb();
     await closeDb();
     process.exit(0);

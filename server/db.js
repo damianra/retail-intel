@@ -235,6 +235,39 @@ export async function closeAuthDb() {
   await db.pool.end();
 }
 
+let radarState;
+let radarOpening;
+
+// Optional RO pool to the retail-radar DWH (SPEC-03 task 22 —
+// replaces the CSV/HTTP mock). Returns null when DATABASE_URL_RADAR
+// is unset: callers fall back to raiz's `precios_competencia` table.
+export function radarConnectionString() {
+  return process.env.DATABASE_URL_RADAR || null;
+}
+
+export async function openRadarDb({ connString } = {}) {
+  const cs = connString ?? radarConnectionString();
+  if (!cs) return null;
+  if (radarState) return radarState;
+  radarOpening ??= (async () => {
+    const pool = new Pool({ connectionString: cs });
+    radarState = { pool, ...wrap(pool.query.bind(pool)) };
+    return radarState;
+  })();
+  radarOpening.catch(() => {
+    radarOpening = undefined;
+  });
+  return radarOpening;
+}
+
+export async function closeRadarDb() {
+  const db = radarState ?? (await radarOpening);
+  if (!db) return;
+  radarState = undefined;
+  radarOpening = undefined;
+  await db.pool.end();
+}
+
 export async function seedIfEmpty(db, table, rows) {
   if (!rows?.length) return;
   const { c } = await db.get(`SELECT COUNT(*) AS c FROM ${table}`);
