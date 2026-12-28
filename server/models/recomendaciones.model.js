@@ -11,6 +11,7 @@ export async function ultimaCorridaOk(db) {
 export async function listRecomendaciones(
   db,
   { tipo, severidad, desde, corridaId, limit = 100, offset = 0 } = {},
+  usuarioId = null,
 ) {
   const where = [];
   const params = [];
@@ -21,19 +22,19 @@ export async function listRecomendaciones(
   }
   if (corridaId) {
     params.push(corridaId);
-    where.push(`corrida_id = ?`);
+    where.push(`r.corrida_id = ?`);
   }
   if (tipo) {
     params.push(tipo);
-    where.push('tipo = ?');
+    where.push('r.tipo = ?');
   }
   if (severidad) {
     params.push(severidad);
-    where.push('severidad = ?');
+    where.push('r.severidad = ?');
   }
   if (desde) {
     params.push(desde);
-    where.push('created_at >= ?::timestamptz');
+    where.push('r.created_at >= ?::timestamptz');
   }
   const cond = where.length ? `WHERE ${where.join(' AND ')}` : '';
   // Whether the corrida narrated with the LLM — drives the
@@ -42,19 +43,32 @@ export async function listRecomendaciones(
     ? await db.get('SELECT metadata FROM corridas WHERE id = ?', [corridaId])
     : null;
   const { total } = await db.get(
-    `SELECT COUNT(*)::int AS total FROM recomendaciones ${cond}`,
+    `SELECT COUNT(*)::int AS total FROM recomendaciones r ${cond}`,
     params,
   );
   const items = await db.all(
-    `SELECT id, corrida_id, tipo, entidad_tipo, entidad_id, severidad,
-            titulo, evidencia, accion, impacto_estimado,
-            confianza::float8 AS confianza,
-            reglas_aplicadas, narrativa_md, created_at::text AS created_at
-       FROM recomendaciones ${cond}
-       ORDER BY CASE severidad WHEN 'critico' THEN 0 WHEN 'rojo' THEN 1
-                WHEN 'amarillo' THEN 2 ELSE 3 END, id
+    `SELECT r.id, r.corrida_id, r.tipo, r.entidad_tipo, r.entidad_id,
+            r.severidad, r.titulo, r.evidencia, r.accion,
+            r.impacto_estimado, r.confianza::float8 AS confianza,
+            r.reglas_aplicadas, r.narrativa_md,
+            r.created_at::text AS created_at,
+            COALESCE(fc.votos_utiles, 0) AS votos_utiles,
+            COALESCE(fc.votos_no_utiles, 0) AS votos_no_utiles,
+            mf.util AS mi_voto
+       FROM recomendaciones r
+       LEFT JOIN (
+         SELECT recomendacion_id,
+                COUNT(*) FILTER (WHERE util)::int AS votos_utiles,
+                COUNT(*) FILTER (WHERE NOT util)::int AS votos_no_utiles
+           FROM recomendacion_feedback GROUP BY recomendacion_id
+       ) fc ON fc.recomendacion_id = r.id
+       LEFT JOIN recomendacion_feedback mf
+         ON mf.recomendacion_id = r.id AND mf.usuario_id = ?
+       ${cond}
+       ORDER BY CASE r.severidad WHEN 'critico' THEN 0 WHEN 'rojo' THEN 1
+                WHEN 'amarillo' THEN 2 ELSE 3 END, r.id
        LIMIT ? OFFSET ?`,
-    [...params, limit, offset],
+    [usuarioId, ...params, limit, offset],
   );
   return {
     corrida_id: corridaId ?? null,

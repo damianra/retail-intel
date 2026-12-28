@@ -4,11 +4,14 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
+  MessageSquare,
   Sparkles,
   Target,
+  ThumbsDown,
+  ThumbsUp,
   TrendingUp,
 } from 'lucide-react';
-import { getRecomendaciones } from '../lib/api.js';
+import { getRecomendaciones, postFeedback } from '../lib/api.js';
 import { EmptyState, ErrorState } from './ui.jsx';
 
 const SEV_STYLE = {
@@ -26,6 +29,97 @@ const SEV_LABEL = {
 const SEVERS = ['critico', 'rojo', 'amarillo', 'verde'];
 
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+
+function FeedbackBox({ rec }) {
+  const [voto, setVoto] = useState(rec.mi_voto ?? null);
+  const [utiles, setUtiles] = useState(rec.votos_utiles ?? 0);
+  const [noUtiles, setNoUtiles] = useState(rec.votos_no_utiles ?? 0);
+  const [showComment, setShowComment] = useState(false);
+  const [comentario, setComentario] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  const vote = async (util, comment = null) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const r = await postFeedback(rec.id, { util, comentario: comment });
+      setVoto(r.mi_voto);
+      setUtiles(r.votos_utiles);
+      setNoUtiles(r.votos_no_utiles);
+    } catch (e) {
+      setError(e.message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+    return true;
+  };
+
+  const btn = (util, Icon, label, count) => (
+    <button
+      onClick={() => vote(util)}
+      disabled={saving}
+      title={label}
+      aria-pressed={voto === util}
+      className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
+        voto === util
+          ? 'bg-emerald-50 text-emerald-700 ring-emerald-300'
+          : 'text-slate-400 ring-slate-200 hover:text-slate-600 hover:ring-slate-300'
+      } disabled:opacity-50`}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {count > 0 && count}
+    </button>
+  );
+
+  return (
+    <div className="mt-4 border-t border-slate-100 pt-3">
+      <div className="flex items-center gap-2">
+        {btn(true, ThumbsUp, 'Useful', utiles)}
+        {btn(false, ThumbsDown, 'Not useful', noUtiles)}
+        {voto != null && !showComment && (
+          <button
+            onClick={() => setShowComment(true)}
+            className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            add a comment
+          </button>
+        )}
+        {error && <span className="text-xs text-red-600">{error}</span>}
+      </div>
+      {showComment && (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!comentario.trim()) return;
+            const ok = await vote(voto, comentario.trim());
+            if (ok) {
+              setComentario('');
+              setShowComment(false);
+            }
+          }}
+        >
+          <input
+            value={comentario}
+            onChange={(e) => setComentario(e.target.value)}
+            placeholder="Why? (optional context for the agent)"
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!comentario.trim() || saving}
+            className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 disabled:opacity-50"
+          >
+            Save
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
 
 function RecCard({ rec }) {
   const [open, setOpen] = useState(false);
@@ -118,6 +212,8 @@ function RecCard({ rec }) {
           )}
         </div>
       )}
+
+      <FeedbackBox rec={rec} />
     </article>
   );
 }

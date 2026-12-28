@@ -43,6 +43,18 @@ const get = async (port, path, token = TOKEN) => {
   return { status: res.status, body: await res.json() };
 };
 
+const post = async (port, path, body, token = TOKEN) => {
+  const res = await fetch(`http://localhost:${port}${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+};
+
 const login = async (port) => {
   const res = await fetch(`http://localhost:${port}/api/auth/login`, {
     method: 'POST',
@@ -61,13 +73,13 @@ const seedCorrida = async (db, estado = 'ok') => {
   return rows[0].id;
 };
 
-const seedRec = (db, corridaId, over = {}) =>
-  db.run(
+const seedRec = async (db, corridaId, over = {}) => {
+  const { rows } = await db.run(
     `INSERT INTO recomendaciones
        (corrida_id, tipo, entidad_tipo, entidad_id, severidad, titulo,
         evidencia, accion, impacto_estimado, confianza, reglas_aplicadas, narrativa_md)
      VALUES (?, 'riesgo_quiebre', 'producto', ?, ?, ?, '[{"metrica":"tasa_oos","valor":0.2}]'::jsonb,
-             'acc', 'imp', 0.8, '[]'::jsonb, '### md')`,
+             'acc', 'imp', 0.8, '[]'::jsonb, '### md') RETURNING id`,
     [
       corridaId,
       over.entidad_id ?? 1,
@@ -75,6 +87,8 @@ const seedRec = (db, corridaId, over = {}) =>
       over.titulo ?? 'rec',
     ],
   );
+  return rows[0].id;
+};
 
 describe('GET /api/intel/quiebres/* (live over mercadoraiz-db)', () => {
   it('401 without a token; 200+KPIs with one', async () => {
@@ -216,6 +230,66 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
       // hex/scientific strings are not integers
       expect((await get(port, '/api/recomendaciones?limit=0x10')).status).toBe(400);
       expect((await get(port, '/api/corridas?limit=1e2')).status).toBe(400);
+    });
+  });
+
+  it('POST feedback → upsert per (rec, user): 401/422/404, flip vote', async () => {
+    const db = await openDb();
+    const cid = await seedCorrida(db);
+    const recId = await seedRec(db, cid, { entidad_id: 77 });
+    await withServer(async (port) => {
+      // unauthenticated → 401
+      expect(
+        (await post(port, `/api/recomendaciones/${recId}/feedback`, { util: true }, null))
+          .status,
+      ).toBe(401);
+      TOKEN ??= await login(port);
+
+      // zod validation → 422
+      const bad = await post(port, `/api/recomendaciones/${recId}/feedback`, {
+        util: 'yes',
+      });
+      expect(bad.status).toBe(422);
+      expect(bad.body.issues.length).toBeGreaterThan(0);
+      const missing = await post(port, `/api/recomendaciones/${recId}/feedback`, {});
+      expect(missing.status).toBe(422);
+
+      // unknown rec → 404; bad id → 400
+      expect(
+        (await post(port, '/api/recomendaciones/999999/feedback', { util: true }))
+          .status,
+      ).toBe(404);
+      expect(
+        (await post(port, '/api/recomendaciones/abc/feedback', { util: true }))
+          .status,
+      ).toBe(400);
+
+      // first vote → upsert inserts
+      const v1 = await post(port, `/api/recomendaciones/${recId}/feedback`, {
+        util: true,
+      });
+      expect(v1.status).toBe(200);
+      expect(v1.body.mi_voto).toBe(true);
+      expect(v1.body.votos_utiles).toBe(1);
+      expect(v1.body.votos_no_utiles).toBe(0);
+
+      // flip + comment → upsert UPDATES the same row, never duplicates
+      const v2 = await post(port, `/api/recomendaciones/${recId}/feedback`, {
+        util: false,
+        comentario: 'not applicable — seasonal item',
+      });
+      expect(v2.status).toBe(200);
+      expect(v2.body.feedback.id).toBe(v1.body.feedback.id);
+      expect(v2.body.mi_voto).toBe(false);
+      expect(v2.body.feedback.comentario).toBe('not applicable — seasonal item');
+      expect(v2.body.votos_utiles).toBe(0);
+      expect(v2.body.votos_no_utiles).toBe(1);
+
+      // list reflects the vote + counts for this user
+      const list = await get(port, '/api/recomendaciones');
+      const item = list.body.items.find((i) => i.id === recId);
+      expect(item.mi_voto).toBe(false);
+      expect(item.votos_no_utiles).toBe(1);
     });
   });
 

@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import RecsPanel from '../components/RecsPanel.jsx';
 
-vi.mock('../lib/api.js', () => ({ getRecomendaciones: vi.fn() }));
-import { getRecomendaciones } from '../lib/api.js';
+vi.mock('../lib/api.js', () => ({
+  getRecomendaciones: vi.fn(),
+  postFeedback: vi.fn(),
+}));
+import { getRecomendaciones, postFeedback } from '../lib/api.js';
 
 const REC = {
   id: 1,
@@ -20,6 +23,9 @@ const REC = {
   reglas_aplicadas: [],
   narrativa_md: 'First paragraph.\n\nSecond paragraph with [playbooks-quiebres §2].',
   created_at: '2026-12-28',
+  votos_utiles: 0,
+  votos_no_utiles: 0,
+  mi_voto: null,
 };
 
 beforeEach(() => {
@@ -69,6 +75,43 @@ describe('RecsPanel', () => {
     expect(screen.getByText(/"episodios": 3/)).toBeInTheDocument();
     fireEvent.click(screen.getByText('Evidence'));
     expect(screen.queryByText(/"episodios"/)).not.toBeInTheDocument();
+  });
+
+  it('posts a thumbs vote and reflects the returned state', async () => {
+    postFeedback.mockResolvedValue({
+      feedback: { util: true },
+      mi_voto: true,
+      votos_utiles: 1,
+      votos_no_utiles: 0,
+    });
+    render(<RecsPanel />);
+    await waitFor(() => screen.getByTitle('Useful'));
+    fireEvent.click(screen.getByTitle('Useful'));
+    await waitFor(() =>
+      expect(postFeedback).toHaveBeenCalledWith(1, {
+        util: true,
+        comentario: null,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTitle('Useful')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+    expect(screen.getByText('add a comment')).toBeInTheDocument();
+  });
+
+  it('surfaces the error when the vote fails', async () => {
+    postFeedback.mockRejectedValue(new Error('Could not reach the server'));
+    render(<RecsPanel />);
+    await waitFor(() => screen.getByTitle('Useful'));
+    fireEvent.click(screen.getByTitle('Useful'));
+    await waitFor(() =>
+      expect(
+        screen.getByText('Could not reach the server'),
+      ).toBeInTheDocument(),
+    );
   });
 
   it('shows EmptyState when there is no corrida', async () => {
