@@ -339,6 +339,32 @@ describe('GET /api/intel/trends|alertas|ejecutivo (task 23)', () => {
     });
   });
 
+  it('consulta → validates prompt, 503 when gateway not configured', async () => {
+    await withServer(async (port) => {
+      // gateway env unset in test → prompt validation first, then 503
+      expect(
+        (
+          await post(port, '/api/intel/consulta', { prompt: '  ' })
+        ).status,
+      ).toBe(400);
+      expect((await post(port, '/api/intel/consulta', {})).status).toBe(400);
+      expect(
+        (
+          await post(port, '/api/intel/consulta', {
+            prompt: 'x'.repeat(4001),
+          })
+        ).status,
+      ).toBe(400);
+      if (!process.env.BRIDGE_GUARD_URL) {
+        const { status, body } = await post(port, '/api/intel/consulta', {
+          prompt: 'what is the market trend?',
+        });
+        expect(status).toBe(503);
+        expect(body.error).toMatch(/gateway not configured/);
+      }
+    });
+  });
+
   it('ejecutivo → latest ok corrida per agent + acceptance + alerts', async () => {
     await withServer(async (port) => {
       const { status, body } = await get(port, '/api/intel/ejecutivo');

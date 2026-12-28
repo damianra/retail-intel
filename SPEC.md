@@ -496,7 +496,7 @@ self-modification:
 | 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) ✅ | SPEC-04/05 | P2 | all P0-P1 |
 | 22 | Real retail-radar DWH integration (remove mock) ✅ | SPEC-03 | P2 | 3 |
 | 23 | Trends/alerts/executive dashboards ✅ | SPEC-08 | P3 | 21,22 |
-| 24 | External gateway via bridge-guard (non-ROJAS queries) | — | P3 | — |
+| 24 | External gateway via bridge-guard (non-ROJAS queries) ✅ | — | P3 | — |
 | 25 | Re-evaluate fine-tuning with accumulated feedback | — | P3 | 15,18 |
 
 ---

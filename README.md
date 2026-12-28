@@ -99,6 +99,7 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `GET /api/intel/trends/precios?dias=` | daily per-chain promo trend (items, % on promo, mean discount, OOS) over our EANs — `fuente: radar-pg` (live `v_price_daily`) or `unset` |
 | `GET /api/intel/alertas?tipo=&severidad=&limit=` | mercado-raiz operating alerts feed, product-joined, newest first + per-type counts for filters |
 | `GET /api/intel/ejecutivo` | exec snapshot: latest OK corrida per agent, rec severity mix, acceptance rate, alert backlog, radar status |
+| `POST /api/intel/consulta` `{prompt, lang?}` | free-text external query → bridge-guard `/api/ai/analizar` (semáforo classify → obfuscate → route local/cloud); 503 when `BRIDGE_GUARD_*` unset |
 | `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history; `llm` flag + per-item `votos_utiles`/`votos_no_utiles`/`mi_voto` |
 | `POST /api/recomendaciones/:id/feedback` | `{util: bool, comentario?}` (zod → 422) — **upsert** per (rec, user): a voter can flip or add a comment later instead of 409ing on duplicates |
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
@@ -175,3 +176,12 @@ with type + severity filter chips, product context and unread flags.
 
 `/` (authenticated) — executive snapshot strip: last OK run per
 agent with rec counts, acceptance rate and alert backlog.
+
+`/intel/consulta` — external-query console (task 24): free-text
+question → `POST /api/intel/consulta` → bridge-guard's semáforo
+pipeline (`server/lib/gateway.js` — lazy login + cached 15-min
+token + re-login on 401, 30s timeout). The answer card shows the
+`ruta` (NUBE/LOCAL/BLOQUEADO) + `classification` (VERDE/AMARILLO/
+ROJO) badges. Nothing reaches a cloud LLM without bridge-guard's
+classification + obfuscation; unconfigured → explicit 503/error
+state.

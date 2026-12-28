@@ -80,6 +80,11 @@ export const getTendenciasPrecios = (dias) =>
 export const getAlertas = ({ tipo, severidad, limit } = {}) =>
   apiFetch(`/intel/alertas${qs({ tipo, severidad, limit })}`);
 export const getEjecutivo = () => apiFetch('/intel/ejecutivo');
+export const postConsulta = (prompt) =>
+  apiFetch('/intel/consulta', {
+    method: 'POST',
+    body: JSON.stringify({ prompt }),
+  });
 export const getCorridas = (limit) => apiFetch(`/corridas${qs({ limit })}`);
 export const getRecomendaciones = ({ tipo, severidad, limit } = {}) =>
   apiFetch(`/recomendaciones${qs({ tipo, severidad, limit })}`);

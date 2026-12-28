@@ -10,6 +10,7 @@ import {
   StatCard,
 } from './components/ui.jsx';
 import Alertas from './pages/Alertas.jsx';
+import Consulta from './pages/Consulta.jsx';
 import Login from './pages/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Precios from './pages/Precios.jsx';
@@ -172,7 +173,8 @@ export default function App() {
     path === '/intel/precios' ||
     path === '/intel/reglas' ||
     path === '/intel/tendencias' ||
-    path === '/intel/alertas'
+    path === '/intel/alertas' ||
+    path === '/intel/consulta'
   ) {
     page = !sessionChecked ? (
       <div className="skeleton m-6 h-64 rounded-2xl" aria-hidden="true" />
@@ -184,6 +186,8 @@ export default function App() {
       <Tendencias />
     ) : path === '/intel/alertas' ? (
       <Alertas />
+    ) : path === '/intel/consulta' ? (
+      <Consulta />
     ) : (
       <Reglas usuario={usuario} />
     );
@@ -197,6 +201,7 @@ export default function App() {
     { href: '/intel/precios', label: 'Pricing' },
     { href: '/intel/tendencias', label: 'Trends' },
     { href: '/intel/alertas', label: 'Alerts' },
+    { href: '/intel/consulta', label: 'Ask' },
     { href: '/intel/reglas', label: 'Rules' },
   ];
 
