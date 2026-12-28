@@ -1,219 +1,238 @@
 # SPEC — RETAIL-INTEL
 
-> Estado: **borrador para revisión**. Cada SPEC es revisable de forma
-> independiente; marcar con ✔/✘ o comentarios y se ajusta antes de
-> empezar a codear. Las tareas de implementación derivan de estos
-> SPECs (ver § Backlog priorizado al final).
+> Status: **draft under review**. Each SPEC can be reviewed
+> independently; mark with ✔/✘ or comments and it gets adjusted before
+> coding starts. Implementation tasks derive from these SPECs (see §
+> Prioritized backlog at the end).
 
-Documentos relacionados: `TASKS.md` (lista de tareas resumida),
-`mercado-raiz/SPEC.md` (SPECs 21/22/26/27/32 — datos de competencia y
-demanda), `bridge-guard/README.md` (patrón LLM local + gateways).
+Related documents: `AGENTS.md` (workflow and sibling-repo reuse),
+`mercado-raiz/SPEC.md` (SPECs 21/22/26/27/32 — competitor and demand
+data), `bridge-guard/README.md` (local LLM + gateways pattern).
 
 ---
 
-## 0. Visión y contexto
+## 0. Vision and context
 
-**retail-intel** es el cerebro analítico del ecosistema retail de
-Damian: lee los datos operativos de mercado-raiz y los precios de
-competencia de retail-radar, detecta patrones de forma
-**determinística** (SQL + estadística), y usa un **LLM local chico**
-solo para narrar recomendaciones accionables que se muestran en
-dashboards por área de negocio.
+**retail-intel** is the analytical brain of Damian's retail
+ecosystem: it reads operational data from mercado-raiz and competitor
+prices from retail-radar, detects patterns **deterministically**
+(SQL + statistics), and uses a **small local LLM** only to narrate
+actionable recommendations shown on per-business-area dashboards.
 
-No es un chatbot ni un agente conversacional. Es un **pipeline batch
-de analista de datos**: corre programado, persiste sus salidas, y el
-usuario las consulta en dashboards. "Aprende" mediante reglas de
-negocio versionadas que un humano aprueba, no por auto-modificación.
+It is not a chatbot or a conversational agent. It is a **data-analyst
+batch pipeline**: it runs on a schedule, persists its outputs, and the
+user reads them on dashboards. It "learns" through versioned business
+rules approved by a human, not by self-modification.
 
 ```
 ┌──────────────┐        ┌──────────────────┐        ┌─────────────┐
 │ retail-radar │  DWH   │  mercado-raiz     │        │  Ollama     │
-│ (competencia)│───────▶│  mercadoraiz-db   │        │  (local)    │
+│ (competitors)│───────▶│  mercadoraiz-db   │        │  (local)    │
 └──────────────┘        └────────┬─────────┘        └──────┬──────┘
                                  │ RO pool                 │
                                  ▼                         │
-                        ┌─────────────────┐   narración    │
+                        ┌─────────────────┐   narration    │
                         │  retail-intel   │◀───────────────┘
-                        │  agente batch   │   embeddings
+                        │  batch agent    │   embeddings   │
                         │  + dashboards   │◀───────────────┘
                         └────────┬────────┘
                                  │ RW
                                  ▼
                         ┌─────────────────┐
                         │  retail_intel   │  pgvector
-                        │  (mismo cont.)  │  recomendaciones
-                        └─────────────────┘  reglas + feedback
+                        │  (same cont.)   │  recommendations
+                        └─────────────────┘  rules + feedback
 ```
 
-**Principio rector** (heredado de bridge-guard): *todo número que ve
-el usuario lo computa código; el LLM solo narra y clasifica — nunca
-aritmética ni reglas de negocio*.
+**Governing principle** (inherited from bridge-guard): *every number
+the user sees is computed by code; the LLM only narrates and
+classifies — never arithmetic or business rules*.
 
 ---
 
-## Decisiones tomadas (no requieren revisión salvo objeción)
+## Decisions made (no review needed unless objection)
 
-| # | Decisión | Valor |
+| # | Decision | Value |
 |---|---|---|
-| D1 | Repo | `retail-intel`, hermano de mercado-raiz/bridge-guard; pensado para acoplar las apps más adelante |
-| D2 | Stack | React+Vite+Tailwind, Node+Express MVC, PostgreSQL — convenciones MetaBuilder |
-| D3 | Datos competencia | DWH de retail-radar alcanzable por red; dev puede usar mock CSV (patrón `competencia-dwh.js`) |
-| D4 | Especialización | RAG + reglas versionadas + prompts de dominio. **Sin fine-tuning** hasta tener dataset propio |
-| D5 | Vector store | `pgvector` en el Postgres existente |
-| D6 | LLM | **chico, CPU-friendly** — pensado para EC2 de pocos recursos (ver SPEC-05 §Modelo) |
-| D7 | UX | Dashboards, no chat |
-| D8 | Despliegue | 100% offline fases 1-3; bridge-guard = gateway externo futuro |
+| D1 | Repo | `retail-intel`, sibling of mercado-raiz/bridge-guard; meant to couple the apps later |
+| D2 | Stack | React+Vite+Tailwind, Node+Express MVC, PostgreSQL — MetaBuilder conventions |
+| D3 | Competitor data | retail-radar DWH reachable over the network; dev may use mock CSV (`competencia-dwh.js` pattern) |
+| D4 | Specialization | RAG + versioned rules + domain prompts. **No fine-tuning** until we have our own dataset |
+| D5 | Vector store | `pgvector` in the existing Postgres |
+| D6 | LLM | **small, CPU-friendly** — aimed at low-resource EC2 (see SPEC-05 §Model) |
+| D7 | UX | Dashboards, not chat |
+| D8 | Deployment | 100% offline in phases 1-3; bridge-guard = future external gateway |
+
+### Local environment (dev)
+
+- Ollama already runs on `:11434` with: `qwen2.5:3b`
+  (classification/triage — proven in bridge-guard), `qwen3:8b`
+  (narration — used by harness-langgraph), `qwen3:30b-a3b` (batch runs
+  only, CPU+RAM offload), `nomic-embed-text` (RAG embeddings).
+- RTX 3060 Ti 8GB GPU → realistic ceiling 8B Q4 live; 30B-A3B only
+  for batch/offline runs.
+
+### Design origin (context)
+
+- The ecosystem is already Node + PG + Ollama: no FastAPI/Chroma/Llama
+  or new frameworks are introduced.
+- Specialization is context (RAG + versioned rules + domain prompts),
+  not weight pruning or fine-tuning.
+- mercado-raiz already provides: a working LangGraph agent,
+  `precios_competencia`/`precios_historial` tables, DWH sync
+  (`competencia-dwh.js`), alerts, FEFO, roles and scorecard — reuse
+  before rewriting.
 
 ---
 
-## SPEC-01 · Esqueleto y stack
+## SPEC-01 · Skeleton and stack
 
-### Requisitos
+### Requirements
 
-1. Estructura MetaBuilder estándar: `src/` (React), `server/`
+1. Standard MetaBuilder structure: `src/` (React), `server/`
    (Express MVC: routes → controllers → models), `server/schema.sql`
-   idempotente, `server/seed*.js`, `.env` / `.env.example`.
-2. `src/components/ui.jsx` copiado del skeleton (Section, Card,
-   EmptyState, ErrorState, FormShell…) — mismas reglas de UI que
-   mercado-raiz (botones disabled hasta cambios, fallbacks, no URLs
-   vacías, lucide-react, paleta neutra + 1 acento).
-3. Comandos npm: `dev` (5173), `api`/`dev:api` (4000), `build`,
-   `vitest run`, `test:e2e`, `seed`, `agent` (corre el grafo una vez),
+   idempotent, `server/seed*.js`, `.env` / `.env.example`.
+2. `src/components/ui.jsx` copied from the skeleton (Section, Card,
+   EmptyState, ErrorState, FormShell…) — same UI rules as
+   mercado-raiz (buttons disabled until changes, fallbacks, no empty
+   URLs, lucide-react, neutral palette + 1 accent).
+3. npm commands: `dev` (5173), `api`/`dev:api` (4000), `build`,
+   `vitest run`, `test:e2e`, `seed`, `agent` (runs the graph once),
    `rag:reindex`.
-4. `.env.example` declara: `DATABASE_URL_INTEL`, `DATABASE_URL_RAIZ`
-   (RO), `COMPETENCIA_DWH_URL` (opcional → mock), `OLLAMA_URL`,
+4. `.env.example` declares: `DATABASE_URL_INTEL`, `DATABASE_URL_RAIZ`
+   (RO), `COMPETENCIA_DWH_URL` (optional → mock), `OLLAMA_URL`,
    `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS`, `EMBED_MODEL`, `JWT_SECRET`,
    `PORT`, `CORS_ORIGIN`.
-5. AGENTS.md propio con las mismas reglas de workflow (SPEC → rama →
-   PR semántico → review → merge).
+5. Project `AGENTS.md` with the same workflow rules (SPEC → branch →
+   semantic PR → review → merge).
 
-### Verificado por
+### Verified by
 
-- `npm run build` + `npm run dev` + `npm run api` levantan.
-- `npx vitest run` verde con tests de smoke del skeleton.
+- `npm run build` + `npm run dev` + `npm run api` all start.
+- `npx vitest run` green with skeleton smoke tests.
 
 ---
 
-## SPEC-02 · Modelo de datos (`retail_intel`)
+## SPEC-02 · Data model (`retail_intel`)
 
-DB nueva `retail_intel` en el contenedor `mercadoraiz-db` (mismo
-patrón que bridge-guard con su DB `bridgeguard`). Extensión
-`pgvector` habilitada.
+New `retail_intel` DB in the `mercadoraiz-db` container (same pattern
+as bridge-guard with its `bridgeguard` DB). `pgvector` extension
+enabled.
 
-### Tablas
+### Tables
 
-| Tabla | Propósito | Columnas clave |
+| Table | Purpose | Key columns |
 |---|---|---|
-| `knowledge_docs` | Documentos de dominio versionados | `id, slug UNIQUE, titulo, tipo ('framework'\|'playbook'\|'criterio'\|'regla'), contenido_md, version INT, estado ('borrador'\|'aprobado'\|'rechazado'), aprobado_por, created_at, updated_at` |
+| `knowledge_docs` | Versioned domain documents | `id, slug UNIQUE, titulo, tipo ('framework'\|'playbook'\|'criterio'\|'regla'), contenido_md, version INT, estado ('borrador'\|'aprobado'\|'rechazado'), aprobado_por, created_at, updated_at` |
 | `knowledge_chunks` | Chunks + embeddings | `id, doc_id→knowledge_docs, seq, texto, embedding vector(768)` |
-| `corridas` | Una ejecución del agente | `id, agente, inicio, fin, estado, items_analizados, recomendaciones_generadas, llm_llamadas, tokens_in, tokens_out, ms_total, metadata JSONB` |
-| `recomendaciones` | Salida persistida del agente | `id, corrida_id→corridas, tipo, entidad_tipo ('producto'\|'categoria'\|'proveedor'), entidad_id, severidad ('verde'\|'amarillo'\|'rojo'\|'critico'), titulo, evidencia JSONB, accion, impacto_estimado, confianza NUMERIC(3,2), reglas_aplicadas JSONB, narrativa_md, created_at` |
-| `recomendacion_feedback` | Evaluación humana | `id, recomendacion_id, util BOOL, comentario, usuario_id, created_at` |
-| `reglas_negocio` | Reglas aprendidas, HITL | `id, slug, descripcion, formula TEXT, origen ('manual'\|'sugerida'), estado ('propuesta'\|'aprobada'\|'rechazada'\|'activa'\|'deprecada'), version, propuesta_por, aprobada_por, evidencia JSONB, created_at, updated_at` |
+| `corridas` | One agent run | `id, agente, inicio, fin, estado, items_analizados, recomendaciones_generadas, llm_llamadas, tokens_in, tokens_out, ms_total, metadata JSONB` |
+| `recomendaciones` | Persisted agent output | `id, corrida_id→corridas, tipo, entidad_tipo ('producto'\|'categoria'\|'proveedor'), entidad_id, severidad ('verde'\|'amarillo'\|'rojo'\|'critico'), titulo, evidencia JSONB, accion, impacto_estimado, confianza NUMERIC(3,2), reglas_aplicadas JSONB, narrativa_md, created_at` |
+| `recomendacion_feedback` | Human evaluation | `id, recomendacion_id, util BOOL, comentario, usuario_id, created_at` |
+| `reglas_negocio` | Learned rules, HITL | `id, slug, descripcion, formula TEXT, origen ('manual'\|'sugerida'), estado ('propuesta'\|'aprobada'\|'rechazada'\|'activa'\|'deprecada'), version, propuesta_por, aprobada_por, evidencia JSONB, created_at, updated_at` |
 
-### Requisitos
+### Requirements
 
-1. `schema.sql` idempotente; `CREATE EXTENSION IF NOT EXISTS vector`.
-2. Índices: `ivfflat`/`hnsw` sobre `knowledge_chunks.embedding`;
+1. Idempotent `schema.sql`; `CREATE EXTENSION IF NOT EXISTS vector`.
+2. Indexes: `ivfflat`/`hnsw` on `knowledge_chunks.embedding`;
    `recomendaciones(entidad_tipo, entidad_id, created_at)`;
    `recomendaciones(corrida_id)`; `reglas_negocio(estado)`.
-3. FKs a `usuarios` de `mercadoraiz-db` **no** se crean (cross-DB no
-   permitido) — `usuario_id`/`aprobado_por` guardan el id sin FK y el
-   backend resuelve el nombre por el pool RO.
-4. Seed: los docs de knowledge v1 (SPEC-04) como `knowledge_docs`
+3. FKs to `usuarios` in `mercadoraiz-db` are **not** created (cross-DB
+   not allowed) — `usuario_id`/`aprobado_por` store the id without FK
+   and the backend resolves the name through the RO pool.
+4. Seed: knowledge docs v1 (SPEC-04) as `knowledge_docs` with
    `estado='aprobado'`, `origen='manual'`.
 
-### Verificado por
+### Verified by
 
-- `npm run seed` sobre DB vacía deja docs + chunks indexados.
-- Migración idempotente (correr 2× no falla ni duplica).
+- `npm run seed` on an empty DB leaves docs + indexed chunks.
+- Idempotent migration (running it twice doesn't fail or duplicate).
 
 ---
 
-## SPEC-03 · Clientes de datos externos
+## SPEC-03 · External data clients
 
-### Requisitos
+### Requirements
 
-1. **Pool RO a `mercadoraiz-db`**: lee `productos`, `ventas`,
+1. **RO pool to `mercadoraiz-db`**: reads `productos`, `ventas`,
    `historial_stock`, `alertas`, `lotes`, `proveedores`,
    `producto_proveedor`, `precios_competencia`, `precios_historial`.
-   Usuario PG de solo lectura dedicado (`retail_intel_ro`).
-2. **Cliente DWH competencia**: mismo contrato que
+   Dedicated read-only PG user (`retail_intel_ro`).
+2. **Competitor DWH client**: same contract as
    `mercado-raiz/server/integrations/competencia-dwh.js`
    (`{fecha_snapshot, items:[{ean, cadena, sku_cadena, precio,
-   precio_lista}]}`). Sin `COMPETENCIA_DWH_URL` → mock desde CSV
-   (mismo archivo/contrato que usa mercado-raiz).
-3. **Cliente Ollama compartido**: `generate(model, prompt, opts)` y
-   `embed(model, textos[])` con `OLLAMA_TIMEOUT_MS`, retry ×1, y
-   **fallback determinístico** — si Ollama no responde, la corrida
-   persiste las recomendaciones con narrativa template-based
-   (`narrativa_md` generada por plantilla, marcada `metadata.llm=false`).
-4. Nunca queries interpoladas — siempre prepared statements.
+   precio_lista}]}`). Without `COMPETENCIA_DWH_URL` → mock from CSV
+   (same file/contract mercado-raiz uses).
+3. **Shared Ollama client**: `generate(model, prompt, opts)` and
+   `embed(model, textos[])` with `OLLAMA_TIMEOUT_MS`, retry ×1, and a
+   **deterministic fallback** — if Ollama doesn't respond, the run
+   persists recommendations with template-based narrative
+   (`narrativa_md` generated by template, marked
+   `metadata.llm=false`).
+4. Never interpolated queries — always prepared statements.
 
-### Verificado por
+### Verified by
 
-- Tests con pools stubbed; test de contrato del mock DWH;
-- test: Ollama caído → corrida completa con narrativa template +
+- Tests with stubbed pools; contract test for the DWH mock;
+- test: Ollama down → run completes with template narrative +
   `llm_llamadas=0`.
 
 ---
 
 ## SPEC-04 · Knowledge base (RAG)
 
-### Docs v1 (seed — adaptar los contenidos, no copiarlos de otro lado)
+### v1 docs (seed — adapt the content, don't copy it from elsewhere)
 
-| slug | tipo | Contenido |
+| slug | tipo | Content |
 |---|---|---|
-| `framework-quiebres` | framework | Tasas OOS, safety stock, reorder point, semáforo de severidad, RCA — **con los umbrales reales de mercado-raiz** |
-| `playbooks-quiebres` | playbook | Top-seller recurrente, promo no planificada, quiebre sistémico por categoría/proveedor |
-| `pricing-competencia` | framework | IPR, elasticidad estimada, impacto precio→demanda→quiebre, señales de alerta |
-| `criterios-evaluacion` | criterio | Rúbrica de calidad de recomendación (relevancia/accionable/datos/impacto/prioridad, 0-10 c/u) |
-| `reglas-negocio-base` | regla | Umbral OC >$50k → aprobación, FEFO, DEAD_STOCK, SOBRE_MAX, lead-times por proveedor |
+| `framework-quiebres` | framework | OOS rates, safety stock, reorder point, severity traffic-light, RCA — **with mercado-raiz's real thresholds** |
+| `playbooks-quiebres` | playbook | Recurring top-seller, unplanned promo, systemic stockout by category/supplier |
+| `pricing-competencia` | framework | IPR, estimated elasticity, price→demand→stockout impact, alert signals |
+| `criterios-evaluacion` | criterio | Recommendation quality rubric (relevance/actionable/data/impact/priority, 0-10 each) |
+| `reglas-negocio-base` | regla | PO >$50k → approval, FEFO, DEAD_STOCK, SOBRE_MAX, per-supplier lead times |
 
-### Requisitos
+### Requirements
 
-1. Chunking: por secciones markdown (`##`), ~500 tokens máx,
-   solape 1 línea de contexto. `doc_id+seq` único.
-2. `npm run rag:reindex`: re-embebe solo docs cuyo `contenido_md`
-   cambió (hash). Embeddings via `EMBED_MODEL=nomic-embed-text`
-   (768 dims — ya instalado en Ollama local).
-3. Retrieval: `embedding <=> $q` top-k (default 5) filtrado por
-   `tipo` según el análisis; armado de contexto con citas
+1. Chunking: by markdown sections (`##`), ~500 tokens max, 1 context
+   line overlap. `doc_id+seq` unique.
+2. `npm run rag:reindex`: re-embeds only docs whose `contenido_md`
+   changed (hash). Embeddings via `EMBED_MODEL=nomic-embed-text`
+   (768 dims — already installed in local Ollama).
+3. Retrieval: `embedding <=> $q` top-k (default 5) filtered by `tipo`
+   per the analysis; context assembly with citations
    `[doc.slug §chunk]`.
-4. **Solo docs `estado='aprobado'`/`activa` entran al RAG** — una
-   regla propuesta no se indexa hasta aprobación (SPEC-09).
+4. **Only docs with `estado='aprobado'`/`activa` enter the RAG** — a
+   proposed rule is not indexed until approval (SPEC-09).
 
-### Verificado por
+### Verified by
 
-- `rag:reindex` idempotente; docs modificados se re-embeben, los
-  demás no.
-- Query de prueba "producto con quiebres recurrentes post-promo"
-  retorna el chunk del playbook correspondiente en top-3.
+- `rag:reindex` idempotent; modified docs get re-embedded, the rest
+  don't.
+- Test query "product with recurring post-promo stockouts" returns
+  the corresponding playbook chunk in top-3.
 
 ---
 
-## SPEC-05 · Agente `analista-quiebres` (grafo LangGraph.js)
+## SPEC-05 · `analista-quiebres` agent (LangGraph.js graph)
 
-Grafo en `agent/` (Node, `@langchain/langgraph` + checkpoint PG —
-mismo patrón que `harness-langgraph`). Corre **batch**, no por
-request.
+Graph in `agent/` (Node, `@langchain/langgraph` + PG checkpoint —
+same pattern as `harness-langgraph`). Runs **batch**, not per-request.
 
-### Grafo
+### Graph
 
 ```
 leer-quiebres → detectar-patrones → retrieve-contexto
   → narrar-recomendaciones → persistir → fin
 ```
 
-| Nodo | Tipo | Qué hace |
+| Node | Type | What it does |
 |---|---|---|
-| `leer-quiebres` | código | Trae de mercadoraiz-db: productos activos, serie de stock 90d, ventas, alertas OOS, proveedor/lead-time, precios competencia |
-| `detectar-patrones` | código | Computa por producto: tasa OOS, duración media, recurrencia (quiebres/30d), CV de demanda, correlación precio↔disponibilidad, lead-time real vs pactado, semáforo por umbrales de `framework-quiebres`. Salida: `candidatos[]` con evidencia numérica |
-| `retrieve-contexto` | código+RAG | Por cada candidato severidad ≥ amarillo: query semántica → chunks relevantes (framework + playbook aplicable) |
-| `narrar-recomendaciones` | LLM | Por candidato: prompt = datos numéricos + chunks citados → JSON del contrato. Triage: candidatos `verde` no llaman al LLM (patrón SPEC-12 de mercado-raiz). Timeout → narrativa template |
-| `persistir` | código | Valida JSON contra schema (zod), inserta `corridas` + `recomendaciones`, linkea `reglas_aplicadas` |
+| `leer-quiebres` | code | Pulls from mercadoraiz-db: active products, 90d stock series, sales, OOS alerts, supplier/lead-time, competitor prices |
+| `detectar-patrones` | code | Computes per product: OOS rate, mean duration, recurrence (stockouts/30d), demand CV, price↔availability correlation, real vs agreed lead-time, traffic-light per `framework-quiebres` thresholds. Output: `candidatos[]` with numeric evidence |
+| `retrieve-contexto` | code+RAG | For each candidate with severity ≥ amarillo: semantic query → relevant chunks (framework + applicable playbook) |
+| `narrar-recomendaciones` | LLM | Per candidate: prompt = numeric data + cited chunks → contract JSON. Triage: `verde` candidates don't call the LLM (mercado-raiz SPEC-12 pattern). Timeout → template narrative |
+| `persistir` | code | Validates JSON against schema (zod), inserts `corridas` + `recomendaciones`, links `reglas_aplicadas` |
 
-### Contrato de recomendación (validado con zod)
+### Recommendation contract (validated with zod)
 
 ```json
 {
@@ -221,282 +240,282 @@ leer-quiebres → detectar-patrones → retrieve-contexto
   "entidad_tipo": "producto|categoria|proveedor",
   "entidad_id": 123,
   "severidad": "amarillo|rojo|critico",
-  "titulo": "Leche Entera 1L — quiebre quincenal post-promo",
+  "titulo": "Leche Entera 1L — biweekly post-promo stockout",
   "evidencia": [{"metrica":"tasa_oos_30d","valor":0.18}, ...],
-  "accion": "Aumentar safety stock 15→25 u. y renegociar lead time",
-  "impacto_estimado": "OOS 18%→6% · ~$2.400/mes recuperados",
+  "accion": "Raise safety stock 15→25 u. and renegotiate lead time",
+  "impacto_estimado": "OOS 18%→6% · ~$2,400/month recovered",
   "confianza": 0.72,
-  "reglas_aplicadas": ["framework-quiebres#semáforo", "regla:lead-time-proveedor-x"]
+  "reglas_aplicadas": ["framework-quiebres#traffic-light", "regla:lead-time-proveedor-x"]
 }
 ```
 
-Si el LLM devuelve JSON inválido tras 1 retry → cae a narrativa
-template y `metadata.llm=false`.
+If the LLM returns invalid JSON after 1 retry → falls back to
+template narrative and `metadata.llm=false`.
 
-### Modelo — restricción EC2 pocos recursos
+### Model — low-resource EC2 constraint
 
-- **Default: `qwen3:4b`** (o `qwen2.5:3b` — ya probado como
-  clasificador en bridge-guard). Q4 ≈ 2.5GB, inferencia CPU viable
-  (~10-15 tok/s en 4 vCPUs). Las corridas son batch → la latencia no
-  es UX, un narrado de ~20 recomendaciones tarda minutos, no importa.
-- `OLLAMA_MODEL` configurable: en dev local puede usarse `qwen3:8b`;
-  el prompt y el contrato son agnósticos al modelo.
+- **Default: `qwen3:4b`** (or `qwen2.5:3b` — already proven as a
+  classifier in bridge-guard). Q4 ≈ 2.5GB, CPU inference viable
+  (~10-15 tok/s on 4 vCPUs). Runs are batch → latency is not UX;
+  narrating ~20 recommendations takes minutes, which is fine.
+- `OLLAMA_MODEL` configurable: `qwen3:8b` may be used in local dev;
+  the prompt and the contract are model-agnostic.
 - `EMBED_MODEL=nomic-embed-text` (274MB, CPU OK).
-- **No** modelos uncensored/roleplay ni >8B en el camino default.
+- **No** uncensored/roleplay models or >8B on the default path.
 
-### Requisitos
+### Requirements
 
-1. El estado del grafo y los prompts viven en `agent/` documentado
-   (`EXPLICACION.md` estilo harness-langgraph).
-2. `npm run agent` corre una vez; `--demo` con datos seed.
-3. Idempotencia por `fecha_snapshot`: no duplica recomendaciones si
-   los datos de entrada no cambiaron (hash de candidatos).
+1. Graph state and prompts live in `agent/`, documented
+   (`EXPLICACION.md` harness-langgraph style).
+2. `npm run agent` runs once; `--demo` with seed data.
+3. Idempotency per `fecha_snapshot`: no duplicate recommendations if
+   the input data didn't change (candidate hash).
 
-### Verificado por
+### Verified by
 
-- Corrida demo genera recomendaciones persistidas con contrato válido.
-- Con Ollama caído: corrida completa, narrativas template, métrica
-  `llm_llamadas=0`.
-- Re-correr sin datos nuevos → 0 recomendaciones nuevas.
-
----
-
-## SPEC-06 · Scheduler batch
-
-### Requisitos
-
-1. `agent/scheduler.js`: cron configurable (`AGENT_CRON`, default
-  `0 6 * * *` — post-sync nocturno del DWH) que dispara corridas.
-2. Lock de corrida única (advisory lock PG o fila en `corridas`
-   `estado='running'` — una sola a la vez).
-3. Registro de cada corrida con métricas (SPEC-10).
-4. En dev: `npm run agent` manual; scheduler desactivable con env.
-
-### Verificado por
-
-- Dos schedulers simultáneos no generan corridas duplicadas.
-- Corrida fallida queda `estado='error'` con `metadata.error`.
+- Demo run generates persisted recommendations with a valid contract.
+- With Ollama down: run completes, template narratives,
+  `llm_llamadas=0` metric.
+- Re-running without new data → 0 new recommendations.
 
 ---
 
-## SPEC-07 · API REST
+## SPEC-06 · Batch scheduler
 
-| Método | Endpoint | Respuesta |
+### Requirements
+
+1. `agent/scheduler.js`: configurable cron (`AGENT_CRON`, default
+   `0 6 * * *` — after the nightly DWH sync) that triggers runs.
+2. Single-run lock (PG advisory lock or a `corridas` row with
+   `estado='running'` — only one at a time).
+3. Every run logged with metrics (SPEC-10).
+4. In dev: manual `npm run agent`; scheduler can be disabled via env.
+
+### Verified by
+
+- Two simultaneous schedulers don't produce duplicate runs.
+- A failed run ends `estado='error'` with `metadata.error`.
+
+---
+
+## SPEC-07 · REST API
+
+| Method | Endpoint | Response |
 |---|---|---|
-| GET | `/api/intel/quiebres/resumen` | KPIs: tasa OOS global, n por severidad, días-cobertura promedio |
-| GET | `/api/intel/quiebres/heatmap` | matriz categoría × semana con tasa OOS |
-| GET | `/api/intel/quiebres/top?dias=30&limit=20` | productos ordenados por tasa OOS + evidencia |
-| GET | `/api/intel/quiebres/proveedores` | tasa OOS y lead-time real vs pactado por proveedor |
-| GET | `/api/intel/quiebres/correlacion-precio` | puntos {producto, Δprecio_competencia, Δdisponibilidad} |
-| GET | `/api/recomendaciones?tipo=&severidad=&desde=` | recomendaciones de la última corrida (+histórico paginado) |
+| GET | `/api/intel/quiebres/resumen` | KPIs: global OOS rate, count by severity, avg days-of-cover |
+| GET | `/api/intel/quiebres/heatmap` | category × week matrix with OOS rate |
+| GET | `/api/intel/quiebres/top?dias=30&limit=20` | products ordered by OOS rate + evidence |
+| GET | `/api/intel/quiebres/proveedores` | OOS rate and real vs agreed lead-time per supplier |
+| GET | `/api/intel/quiebres/correlacion-precio` | points {product, Δcompetitor_price, Δavailability} |
+| GET | `/api/recomendaciones?tipo=&severidad=&desde=` | recommendations from the latest run (+ paginated history) |
 | POST | `/api/recomendaciones/:id/feedback` | `{util: bool, comentario?}` — auth |
-| GET | `/api/reglas?estado=` | reglas (propuestas visibles para aprobador) |
-| POST | `/api/reglas/:id/aprobar` \| `/rechazar` | rol autorizado; aprobar → dispara re-index del doc |
-| GET | `/api/corridas` | historial de corridas con métricas |
+| GET | `/api/reglas?estado=` | rules (proposals visible to approver) |
+| POST | `/api/reglas/:id/aprobar` \| `/rechazar` | authorized role; approving → triggers doc re-index |
+| GET | `/api/corridas` | run history with metrics |
 
-### Requisitos
+### Requirements
 
-1. Todas bajo `/api/*`, auth JWT (SPEC-11), prepared statements.
-2. Sin recomendaciones → `[]` y la UI muestra EmptyState.
-3. `POST` feedback/reglas: validación zod + respuesta 422 en inválido.
+1. All under `/api/*`, JWT auth (SPEC-11), prepared statements.
+2. No recommendations → `[]` and the UI shows EmptyState.
+3. `POST` feedback/rules: zod validation + 422 response on invalid.
 
-### Verificado por
+### Verified by
 
-- Test de contrato por endpoint (existencia + shape).
-- Feedback duplicado del mismo usuario → 409 o upsert (decidir en
-  implementación, documentado).
+- Contract test per endpoint (existence + shape).
+- Duplicate feedback from the same user → 409 or upsert (decide at
+  implementation, documented).
 
 ---
 
-## SPEC-08 · Dashboard UI — "Inteligencia: Quiebres"
+## SPEC-08 · Dashboard UI — "Intelligence: Stockouts"
 
-Página `/intel/quiebres` en el front (React + kit `ui.jsx`).
+`/intel/quiebres` page in the front (React + `ui.jsx` kit).
 
-### Secciones
+### Sections
 
-1. **Scorecard**: tasa OOS global, productos en rojo/crítico,
-   tendencia 4 semanas, ventas estimadas en riesgo.
-2. **Heatmap** categoría × semana (tasa OOS, escala verde→rojo).
-3. **Tabla top-20** productos con mayor OOS: evidencia numérica,
-   sparkline de stock, badge de severidad.
-4. **Proveedores**: lead-time real vs pactado + tasa de quiebre.
-5. **Correlación precio-disponibilidad**: scatter Δprecio competencia
-   vs días sin stock.
-6. **Panel de recomendaciones LLM** (derecha o abajo): cards con
-   `titulo`, severidad, `narrativa_md`, evidencia expandible,
-   `accion`, `impacto_estimado`, confianza, y botones de feedback
-   👍/👎 (+comentario opcional). Badge "generado sin LLM" cuando
+1. **Scorecard**: global OOS rate, red/critical products, 4-week
+   trend, estimated sales at risk.
+2. **Heatmap** category × week (OOS rate, green→red scale).
+3. **Top-20 table** of products with highest OOS: numeric evidence,
+   stock sparkline, severity badge.
+4. **Suppliers**: real vs agreed lead-time + stockout rate.
+5. **Price-availability correlation**: scatter Δcompetitor price vs
+   days out of stock.
+6. **LLM recommendations panel** (right side or bottom): cards with
+   `titulo`, severity, `narrativa_md`, expandable `evidencia`,
+   `accion`, `impacto_estimado`, confidence, and feedback buttons
+   👍/👎 (+ optional comment). "Generated without LLM" badge when
    `metadata.llm=false`.
 
-### Requisitos
+### Requirements
 
-- Reglas de UI MetaBuilder (fallbacks, EmptyState, disabled hasta
-  cambios, lucide-react, paleta neutra + 1 acento).
-- Responsive básico; sin librerías de estado externas
-  (`lib/api.js` + `useState`/`useReducer`).
+- MetaBuilder UI rules (fallbacks, EmptyState, disabled until
+  changes, lucide-react, neutral palette + 1 accent).
+- Basic responsive; no external state libraries (`lib/api.js` +
+  `useState`/`useReducer`).
 
-### Verificado por
+### Verified by
 
-- Playwright: página carga con datos, EmptyState sin datos,
-  feedback POST funciona, evidencia expande/colapsa.
-
----
-
-## SPEC-09 · Aprendizaje: feedback + reglas versionadas
-
-"Aprende nuevas reglas" = **ciclo humano-en-el-loop**, no
-auto-modificación:
-
-1. **Feedback** (`recomendacion_feedback`): útil/no útil por
-   recomendación + comentario. Alimenta métricas y el golden dataset.
-2. **Reglas propuestas**: el agente o un humano puede proponer una
-   regla (`origen='sugerida'` con `evidencia` — ej. "los quiebres del
-   proveedor X se concentran en lunes"). Queda `estado='propuesta'`.
-3. **Aprobación**: rol autorizado aprueba/rechaza por API (mismo
-   patrón HITL que OC >$50k). `aprobada` → se materializa como
-   `knowledge_docs tipo='regla'` → `rag:reindex` → entra al contexto
-   del LLM en la próxima corrida.
-4. **Versionado**: editar una regla crea `version+1`, nunca edita
-   in-place; `deprecada` sale del índice.
-5. Nada entra al RAG sin aprobación humana — garantía de
-   confidencialidad y de que el "experto" solo aprende reglas
-   revisadas.
-
-### Verificado por
-
-- Flujo completo: proponer → aprobar → doc indexado → próxima corrida
-  cita la regla en `reglas_aplicadas`.
-- Regla propuesta/rechazada no aparece en retrieval.
+- Playwright: page loads with data, EmptyState without data, feedback
+  POST works, evidence expands/collapses.
 
 ---
 
-## SPEC-10 · Eval, métricas y observabilidad
+## SPEC-09 · Learning: feedback + versioned rules
 
-### Requisitos
+"Learns new rules" = **human-in-the-loop cycle**, not
+self-modification:
 
-1. **Golden dataset** (`agent/eval/golden.jsonl`): casos sintéticos
-   de entrada → recomendación esperada (severidad, tipo, acción).
-   `npm run eval` corre el grafo contra el dataset y reporta
-   precisión por campo (patrón `npm run eval` de bridge-guard;
-   no determinista → no es gate de CI).
-2. **Métricas por corrida** en `corridas.metadata`: tokens in/out,
-   ms por nodo, `llm_evitadas` (triage), tasa de JSON válido,
-   `llm=false` fallbacks.
-3. `GET /metrics` (o `/api/metrics`) estilo harness-langgraph.
-4. **Tasa de aceptación**: % recomendaciones con `util=true` —
-   KPI del sistema (objetivo >60%).
-5. Log estructurado sin secretos ni datos sensibles en claro.
+1. **Feedback** (`recomendacion_feedback`): useful/not useful per
+   recommendation + comment. Feeds metrics and the golden dataset.
+2. **Proposed rules**: the agent or a human can propose a rule
+   (`origen='sugerida'` with `evidencia` — e.g. "supplier X stockouts
+   concentrate on Mondays"). It stays `estado='propuesta'`.
+3. **Approval**: authorized role approves/rejects via API (same HITL
+   pattern as PO >$50k). `aprobada` → materializes as
+   `knowledge_docs tipo='regla'` → `rag:reindex` → enters the LLM
+   context on the next run.
+4. **Versioning**: editing a rule creates `version+1`, never edits
+   in place; `deprecada` leaves the index.
+5. Nothing enters the RAG without human approval — confidentiality
+   guarantee, and ensures the "expert" only learns reviewed rules.
 
-### Verificado por
+### Verified by
 
-- `npm run eval` reporta scores; `/metrics` responde JSON.
-
----
-
-## SPEC-11 · Seguridad y auth
-
-### Requisitos
-
-1. **Auth**: reutilizar el patrón de bridge-guard — JWT + refresh
-   rotativo contra `usuarios`/`refresh_tokens` de `mercadoraiz-db`
-   (mismos usuarios/roles del ecosistema; rol nuevo opcional
-   `ANALISTA`/`APROBADOR_REGLAS` documentado en seed).
-2. Prepared statements siempre; validación zod en POSTs.
-3. `JWT_SECRET` y config sensible solo en `.env`.
-4. Rate limit en endpoints de escritura (feedback/aprobaciones).
-5. Sin trackers ni scripts de terceros (offline-first).
-
-### Verificado por
-
-- 401 sin token; 403 rol insuficiente en aprobaciones.
-- Rate limit dispara 429 tras N POSTs.
+- Full flow: propose → approve → doc indexed → next run cites the
+  rule in `reglas_aplicadas`.
+- Proposed/rejected rule does not appear in retrieval.
 
 ---
 
-## SPEC-12 · Deploy y operación
+## SPEC-10 · Eval, metrics and observability
+
+### Requirements
+
+1. **Golden dataset** (`agent/eval/golden.jsonl`): synthetic input
+   cases → expected recommendation (severity, type, action).
+   `npm run eval` runs the graph against the dataset and reports
+   per-field accuracy (bridge-guard `npm run eval` pattern;
+   non-deterministic → not a CI gate).
+2. **Per-run metrics** in `corridas.metadata`: tokens in/out, ms per
+   node, `llm_evitadas` (triage), valid-JSON rate, `llm=false`
+   fallbacks.
+3. `GET /metrics` (or `/api/metrics`) harness-langgraph style.
+4. **Acceptance rate**: % of recommendations with `util=true` —
+   system KPI (target >60%).
+5. Structured logging without secrets or clear-text sensitive data.
+
+### Verified by
+
+- `npm run eval` reports scores; `/metrics` returns JSON.
+
+---
+
+## SPEC-11 · Security and auth
+
+### Requirements
+
+1. **Auth**: reuse the bridge-guard pattern — JWT + rotating refresh
+   against `usuarios`/`refresh_tokens` in `mercadoraiz-db` (same
+   users/roles of the ecosystem; optional new role
+   `ANALISTA`/`APROBADOR_REGLAS` documented in the seed).
+2. Prepared statements always; zod validation on POSTs.
+3. `JWT_SECRET` and sensitive config only in `.env`.
+4. Rate limit on write endpoints (feedback/approvals).
+5. No trackers or third-party scripts (offline-first).
+
+### Verified by
+
+- 401 without token; 403 insufficient role on approvals.
+- Rate limit triggers 429 after N POSTs.
+
+---
+
+## SPEC-12 · Deploy and operations
 
 ### Dev
 
-- Requiere `podman start mercadoraiz-db` + `ollama serve`.
-- `docker-compose.yml` solo si agrega un servicio propio (hoy: ninguno
-  — PG y Ollama son compartidos/externos).
-- `npm run initdb` crea DB `retail_intel` + schema + seed.
+- Requires `podman start mercadoraiz-db` + `ollama serve`.
+- `docker-compose.yml` only if it adds a service of its own (today:
+  none — PG and Ollama are shared/external).
+- `npm run initdb` creates DB `retail_intel` + schema + seed.
 
-### Prod — EC2 pocos recursos (objetivo del proyecto)
+### Prod — low-resource EC2 (project goal)
 
 - **Target: `t3.large`/`t3.xlarge` CPU-only** (2-4 vCPU, 8-16GB RAM).
-  El diseño batch hace la latencia irrelevante: Ollama CPU + modelo
-  3-4B Q4 corren aceptable para corridas nocturnas.
-- Dockerfile multi-stage (patrón bridge-guard): build `dist/` →
-  `node server/index.js` sirve API + front; usuario no-root.
-- Ollama: contenedor `ollama/ollama` CPU en el mismo host (compose o
-  systemd) con los 2 modelos pulleados (`OLLAMA_MODEL` +
+  The batch design makes latency irrelevant: CPU Ollama + a 3-4B Q4
+  model run acceptably for nightly runs.
+- Multi-stage Dockerfile (bridge-guard pattern): build `dist/` →
+  `node server/index.js` serves API + front; non-root user.
+- Ollama: `ollama/ollama` CPU container on the same host (compose or
+  systemd) with the 2 models pulled (`OLLAMA_MODEL` +
   `nomic-embed-text`).
-- PG: puede seguir siendo el contenedor `mercadoraiz-db` (mismo host
-  o red interna) o RDS pequeño — decisión de deploy, no de código:
-  todo va por env vars.
-- TLS/reverse proxy: responsabilidad de infra (mismo criterio que
+- PG: can remain the `mercadoraiz-db` container (same host or
+  internal network) or a small RDS — a deploy decision, not a code
+  one: everything goes through env vars.
+- TLS/reverse proxy: infrastructure responsibility (same criterion as
   bridge-guard).
 
-### Verificado por
+### Verified by
 
-- Imagen builda y corre standalone con env vars.
-- Corrida batch completa en CPU-only documentada con timings reales.
+- Image builds and runs standalone with env vars.
+- Full CPU-only batch run documented with real timings.
 
 ---
 
-## Backlog priorizado (ruta de trabajo)
+## Prioritized backlog (work path)
 
-> P0 = MVP mínimo visible · P1 = agente completo · P2 = aprendizaje ·
-> P3 = escala. Cada ítem = una tarea atómica = un PR.
+> P0 = minimum visible MVP · P1 = complete agent · P2 = learning ·
+> P3 = scale. Each item = one atomic task = one PR.
 
-| Orden | Tarea | SPEC | P | Depende de |
+| Order | Task | SPEC | P | Depends on |
 |---|---|---|---|---|
-| 1 | Esqueleto repo + AGENTS.md + tooling | SPEC-01 | P0 | — |
-| 2 | `initdb` + schema + pgvector + usuario RO | SPEC-02 | P0 | 1 |
-| 3 | Cliente RO mercadoraiz-db + cliente DWH (real/mock) | SPEC-03 | P0 | 2 |
-| 4 | Cliente Ollama (generate/embed, timeout, fallback) | SPEC-03 | P0 | 2 |
+| 1 | Repo skeleton + AGENTS.md + tooling | SPEC-01 | P0 | — |
+| 2 | `initdb` + schema + pgvector + RO user | SPEC-02 | P0 | 1 |
+| 3 | RO client mercadoraiz-db + DWH client (real/mock) | SPEC-03 | P0 | 2 |
+| 4 | Ollama client (generate/embed, timeout, fallback) | SPEC-03 | P0 | 2 |
 | 5 | Knowledge docs v1 (seed) | SPEC-04 | P0 | 2 |
-| 6 | `rag:reindex` + retrieval con filtros | SPEC-04 | P0 | 4,5 |
-| 7 | Grafo: leer-quiebres + detectar-patrones | SPEC-05 | P0 | 3 |
-| 8 | Grafo: retrieve + narrar + persistir (contrato zod) | SPEC-05 | P0 | 6,7 |
-| 9 | `npm run agent` + corridas persistidas + idempotencia | SPEC-05/06 | P0 | 8 |
-| 10 | Endpoints lectura (quiebres + recomendaciones) | SPEC-07 | P0 | 9 |
-| 11 | Auth JWT reutilizando usuarios de mercadoraiz-db | SPEC-11 | P0 | 3 |
-| 12 | UI dashboard quiebres (scorecard/heatmap/top/proveedores) | SPEC-08 | P0 | 10 |
-| 13 | Panel recomendaciones + evidencia + badge sin-LLM | SPEC-08 | P0 | 12 |
-| 14 | Scheduler + lock de corrida única | SPEC-06 | P1 | 9 |
+| 6 | `rag:reindex` + retrieval with filters | SPEC-04 | P0 | 4,5 |
+| 7 | Graph: leer-quiebres + detectar-patrones | SPEC-05 | P0 | 3 |
+| 8 | Graph: retrieve + narrate + persist (zod contract) | SPEC-05 | P0 | 6,7 |
+| 9 | `npm run agent` + persisted runs + idempotency | SPEC-05/06 | P0 | 8 |
+| 10 | Read endpoints (stockouts + recommendations) | SPEC-07 | P0 | 9 |
+| 11 | JWT auth reusing mercadoraiz-db users | SPEC-11 | P0 | 3 |
+| 12 | Stockouts dashboard UI (scorecard/heatmap/top/suppliers) | SPEC-08 | P0 | 10 |
+| 13 | Recommendations panel + evidence + no-LLM badge | SPEC-08 | P0 | 12 |
+| 14 | Scheduler + single-run lock | SPEC-06 | P1 | 9 |
 | 15 | Feedback UI + endpoint | SPEC-07/09 | P1 | 11,13 |
-| 16 | Reglas versionadas + aprobación + re-index | SPEC-09 | P1 | 6,11 |
-| 17 | Métricas de corrida + `/metrics` | SPEC-10 | P1 | 9 |
+| 16 | Versioned rules + approval + re-index | SPEC-09 | P1 | 6,11 |
+| 17 | Run metrics + `/metrics` | SPEC-10 | P1 | 9 |
 | 18 | Golden dataset + `npm run eval` | SPEC-10 | P1 | 8 |
-| 19 | Rol `APROBADOR_REGLAS` + UX de aprobación | SPEC-09/11 | P1 | 16 |
-| 20 | Dockerfile multi-stage + compose EC2 (app+ollama) | SPEC-12 | P2 | 1 |
-| 21 | Dashboard pricing competitivo (2º agente o mismo grafo parametrizado) | SPEC-04/05 | P2 | todo P0-P1 |
-| 22 | Integración DWH real retail-radar (sacar mock) | SPEC-03 | P2 | 3 |
-| 23 | Dashboards tendencias/alertas/ejecutivo | SPEC-08 | P3 | 21,22 |
-| 24 | Gateway externo vía bridge-guard (consultas no-ROJAS) | — | P3 | — |
-| 25 | Re-evaluar fine-tuning con feedback acumulado | — | P3 | 15,18 |
+| 19 | `APROBADOR_REGLAS` role + approval UX | SPEC-09/11 | P1 | 16 |
+| 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) | SPEC-12 | P2 | 1 |
+| 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) | SPEC-04/05 | P2 | all P0-P1 |
+| 22 | Real retail-radar DWH integration (remove mock) | SPEC-03 | P2 | 3 |
+| 23 | Trends/alerts/executive dashboards | SPEC-08 | P3 | 21,22 |
+| 24 | External gateway via bridge-guard (non-ROJAS queries) | — | P3 | — |
+| 25 | Re-evaluate fine-tuning with accumulated feedback | — | P3 | 15,18 |
 
 ---
 
-## Fuera de scope (explícito)
+## Out of scope (explicit)
 
-- Chat/conversacional con el usuario final.
-- Escritura en `mercadoraiz-db` o en la DB de retail-radar (RO estricto).
-- Fine-tuning / QLoRA / entrenamiento de modelos.
-- Scraping (lo hace retail-radar); repo mercado-raiz queda intacto.
-- GPU-dependencia en producción.
+- Chat/conversational interface for the end user.
+- Writes to `mercadoraiz-db` or the retail-radar DB (strict RO).
+- Fine-tuning / QLoRA / model training.
+- Scraping (retail-radar handles that); mercado-raiz repo stays
+  untouched.
+- GPU dependency in production.
 - Multi-tenancy / SaaS.
 
-## Preguntas abiertas (resolver antes de implementar el spec afectado)
+## Open questions (resolve before implementing the affected spec)
 
-- **Q1** ¿Rol nuevo `APROBADOR_REGLAS` o reusar un rol existente de
-  mercado-raiz (admin/manager)? → afecta SPEC-11 y seed.
-- **Q2** ¿`retail_intel` vive en el mismo contenedor `mercadoraiz-db`
-  (como hizo bridge-guard) o contenedor propio? Default: mismo
-  contenedor — confirmar.
-- **Q3** ¿El agente de pricing (tarea 21) es un grafo aparte o el
-  mismo grafo parametrizado por `agente`? Default: mismo grafo,
-  conjunto de nodos por perfil.
-- **Q4** ¿Nombre definitivo del repo? Placeholder: `retail-intel`.
+- **Q1** New `APROBADOR_REGLAS` role or reuse an existing
+  mercado-raiz role (admin/manager)? → affects SPEC-11 and seed.
+- **Q2** Does `retail_intel` live in the same `mercadoraiz-db`
+  container (as bridge-guard did) or its own container? Default: same
+  container — confirm.
+- **Q3** Is the pricing agent (task 21) a separate graph or the same
+  graph parameterized by `agente`? Default: same graph, node set per
+  profile.
+- **Q4** Final repo name? Placeholder: `retail-intel`.
