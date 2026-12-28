@@ -1,0 +1,80 @@
+# retail-intel — EC2 production compose (SPEC-12, CPU-only target:
+# t3.large/t3.xlarge). Postgres mercadoraiz-db stays EXTERNAL (shared
+# with the ecosystem — point DATABASE_URL_* at it). Ollama runs here
+# as a CPU container; `ollama-pull` is a one-shot init that pulls the
+# two required models then exits.
+#
+#   docker compose up -d
+#   docker compose logs -f ollama-pull   # first boot: model pull
+#
+# Batch latency is irrelevant (nightly runs) — CPU inference on a
+# 4B-class model is the deliberate design (SPEC-05 §Model).
+
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      # External/shared Postgres — set real URLs in .env:
+      #   DATABASE_URL_INTEL / DATABASE_URL_RAIZ / DATABASE_URL_AUTH
+      OLLAMA_URL: http://ollama:11434
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:4000}
+    ports:
+      - "4000:4000"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Scheduled batch analyst — same image, scheduler entrypoint.
+  agent:
+    build: .
+    command: ["node", "agent/scheduler.js"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      OLLAMA_URL: http://ollama:11434
+      AGENT_CRON: ${AGENT_CRON:-0 6 * * *}
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    # CPU-only by design — no GPU reservation on the EC2 target.
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+
+  # One-shot: pull the generate + embed models, then exit.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command:
+      - sh
+      - -c
+      - |
+        ollama pull "${OLLAMA_MODEL:-qwen3:4b}" && \
+        ollama pull "${EMBED_MODEL:-nomic-embed-text}"
+    restart: "no"
+
+volumes:
+  ollama-models:
