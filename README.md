@@ -92,7 +92,7 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `GET /api/intel/quiebres/top?dias=&limit=` | worst OOS-rate products + evidence |
 | `GET /api/intel/quiebres/proveedores?dias=` | per-supplier OOS, agreed lead, delivery range, reliability |
 | `GET /api/intel/quiebres/correlacion-precio?dias=` | `{producto, Δprecio%, Δoos}` scatter points |
-| `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history |
+| `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history; `llm` flag from corrida metadata |
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
 
 Param validation → `400`; empty result → `[]`.
@@ -106,6 +106,13 @@ ISO-week OOS heatmap, top-20 table with severity badge + stock
 sparkline, supplier table (agreed lead vs delivery range +
 reliability) and a competitor-price × availability SVG scatter.
 Window switcher (7/30/90d) drives the windowed endpoints.
+
+The **Agent recommendations** panel (`src/components/RecsPanel.jsx`)
+renders the latest corrida's cards — severity chip, `narrativa_md`
+paragraphs, `accion`, `impacto_estimado`, confidence, expandable
+`evidencia` JSON — with a severity filter and a "Generated without
+LLM" badge when `corridas.metadata.llm=false`. Feedback buttons land
+with the endpoint in task 15.
 
 Sign-in happens at `/login`; `App` restores the session from the
 refresh cookie on load and redirects to `/login` on

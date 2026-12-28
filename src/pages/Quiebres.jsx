@@ -15,6 +15,7 @@ import {
   getTopQuiebres,
 } from '../lib/api.js';
 import { EmptyState, ErrorState, StatCard } from '../components/ui.jsx';
+import RecsPanel from '../components/RecsPanel.jsx';
 
 const SEV_STYLE = {
   critico: 'bg-red-100 text-red-800',
@@ -397,6 +398,8 @@ export default function Quiebres() {
             </PanelState>
           </Panel>
         </div>
+
+        <RecsPanel />
       </div>
     </div>
   );

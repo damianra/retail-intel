@@ -190,6 +190,7 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
       expect(body.corrida_id).toBe(c2);
       expect(body.total).toBe(2);
       expect(body.items[0].severidad).toBe('critico'); // severity-sorted
+      expect('llm' in body).toBe(true); // corrida llm flag for the no-LLM badge
 
       const sev = await get(port, '/api/recomendaciones?severidad=rojo');
       expect(sev.body.total).toBe(1);
