@@ -16,5 +16,8 @@ export async function list(req, res) {
   if (limit < 1 || limit > 500) {
     return res.status(400).json({ error: 'limit expects an integer in [1, 500]' });
   }
+  if (offset > 2 ** 31 - 1) {
+    return res.status(400).json({ error: `offset expects an integer <= ${2 ** 31 - 1}` });
+  }
   res.json(await listCorridas(await openDb(), { limit, offset }));
 }
