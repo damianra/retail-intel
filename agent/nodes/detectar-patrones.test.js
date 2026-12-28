@@ -164,6 +164,21 @@ describe('detectar-patrones (SPEC-05)', () => {
     expect(ev.skus).toBe('MR00001,MR00002,MR00003');
   });
 
+  it('sistémico exige señal reciente — episodios viejos no agrupan', () => {
+    const miembros = [1, 2, 3].map((i) =>
+      mkProducto({
+        id: i,
+        sku: `MR0000${i}`,
+        stock_actual: 20,
+        ventasDiarias: ventas(3, 2),
+        movs: episodio('05', '09'), // old episode → riesgo but not systemic
+      }),
+    );
+    const { candidatos } = detectar(miembros);
+    expect(candidatos.filter((c) => c.tipo === 'riesgo_quiebre')).toHaveLength(3);
+    expect(candidatos.filter((c) => c.tipo === 'quiebre_sistemico')).toHaveLength(0);
+  });
+
   it('precio_riesgo: SOBRE_MAX en top-seller', () => {
     const p = mkProducto({
       precio_venta: 150,
