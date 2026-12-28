@@ -22,12 +22,15 @@ import {
   narrarRecomendaciones,
   recomendacionTemplate,
 } from '../nodes/narrar-recomendaciones.js';
-import { tryGenerate } from '../../server/integrations/ollama.js';
 import { fechasVentana } from '../lib/stock-serie.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_ONLY = process.argv.includes('--template');
 const GATE = Number(process.env.EVAL_GATE ?? 0.75);
+if (!Number.isFinite(GATE)) {
+  console.error(`invalid EVAL_GATE: ${process.env.EVAL_GATE}`);
+  process.exit(2);
+}
 
 // Expand a compact spec into the leer-quiebres record shape.
 function toRecord(p, fechas) {
@@ -57,7 +60,7 @@ function toRecord(p, fechas) {
 
 const lines = readFileSync(join(__dirname, 'golden.jsonl'), 'utf8')
   .split('\n')
-  .filter(Boolean)
+  .filter((l) => l.trim())
   .map((l) => JSON.parse(l));
 
 const fields = { tipo: [0, 0], severidad: [0, 0], accion: [0, 0], confianza: [0, 0] };

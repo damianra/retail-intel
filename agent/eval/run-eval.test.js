@@ -15,6 +15,7 @@ describe('npm run eval (SPEC-10.1)', () => {
     const out = execFileSync('node', [runner, '--template'], {
       cwd: join(__dirname, '../..'),
       encoding: 'utf8',
+      env: { ...process.env, EVAL_GATE: undefined },
     });
     expect(out).toContain('12 golden cases');
     expect(out).toMatch(/tipo\s+100%/);
