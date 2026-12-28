@@ -26,7 +26,13 @@ export async function createApp() {
   if (corsOrigin) {
     app.use((req, res, next) => {
       res.setHeader('Access-Control-Allow-Origin', corsOrigin);
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      // X-CSRF-Token: refresh/logout double-submit; credentials:
+      // the httpOnly refresh cookie must travel cross-origin too.
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-CSRF-Token',
+      );
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
       if (req.method === 'OPTIONS') return res.sendStatus(204);
       next();
     });
