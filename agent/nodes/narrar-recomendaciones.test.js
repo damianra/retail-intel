@@ -91,6 +91,8 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
     });
     expect(n).toBe(2); // attempt + 1 retry
     expect(metricas.llm_llamadas).toBe(2);
+    expect(metricas.json_fallidos).toBe(2);
+    expect(metricas.json_ok).toBe(0);
     expect(recomendaciones[0].llm).toBe(false);
     expect(recomendaciones[0].titulo).toContain('stockout risk');
   });
@@ -124,7 +126,18 @@ describe('narrar-recomendaciones (SPEC-05)', () => {
     expect(n).toBe(1); // first candidate → break, no retry
     expect(metricas.llm_llamadas).toBe(0);
     expect(metricas.llm).toBe(false);
+    expect(metricas.llm_evitadas).toBe(1); // second candidate triaged after down
     expect(recomendaciones.every((r) => r.llm === false)).toBe(true);
+  });
+
+  it('metricas: llm_evitadas counts verde triage; json_ok counts valid parses', async () => {
+    const { metricas } = await narrarRecomendaciones({
+      candidatos: [cand(), cand({ entidad_id: 7, severidad: 'verde' })],
+      generate: llmOk,
+    });
+    expect(metricas.llm_evitadas).toBe(1); // the verde row
+    expect(metricas.json_ok).toBe(1);
+    expect(metricas.json_fallidos).toBe(0);
   });
 
   it('template: evidence + per-type action, deterministic confidence', () => {

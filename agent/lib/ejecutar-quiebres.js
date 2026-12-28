@@ -133,6 +133,13 @@ export async function ejecutarQuiebres({
     lap('narrar_recomendaciones');
     metadata.llm = metricas.llm;
     metadata.llm_fallbacks = recomendaciones.filter((r) => !r.llm).length;
+    metadata.llm_evitadas = metricas.llm_evitadas;
+    metadata.json_ok = metricas.json_ok;
+    metadata.json_fallidos = metricas.json_fallidos;
+    metadata.valid_json_rate =
+      metricas.json_ok + metricas.json_fallidos > 0
+        ? metricas.json_ok / (metricas.json_ok + metricas.json_fallidos)
+        : null;
 
     const ids = await persistir(db, corridaId, recomendaciones);
     lap('persistir');

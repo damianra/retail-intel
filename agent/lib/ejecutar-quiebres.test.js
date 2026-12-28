@@ -28,7 +28,15 @@ const stubs = (candidatos) => ({
   retrieve: async () => ({ contextos: candidatos.length, saltados: 0 }),
   narrar: async ({ candidatos: cs }) => ({
     recomendaciones: cs.map((c) => recomendacionTemplate(c)),
-    metricas: { llm_llamadas: cs.length, tokens_in: 10, tokens_out: 20, llm: true },
+    metricas: {
+      llm_llamadas: cs.length,
+      tokens_in: 10,
+      tokens_out: 20,
+      llm: true,
+      llm_evitadas: 1,
+      json_ok: 2,
+      json_fallidos: 1,
+    },
   }),
   persistir: persistirRecomendaciones,
 });
@@ -56,6 +64,13 @@ describe('ejecutarQuiebres (SPEC-05/06)', () => {
     expect(row.ms_total).toBeGreaterThanOrEqual(0);
     expect(row.metadata.candidate_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(row.metadata.ms_por_nodo.leer_quiebres).toBeGreaterThanOrEqual(0);
+    // SPEC-10 observability fields propagate to corridas.metadata
+    expect(row.metadata).toMatchObject({
+      llm_evitadas: 1,
+      json_ok: 2,
+      json_fallidos: 1,
+      valid_json_rate: 2 / 3,
+    });
     const recs = await db.all(
       'SELECT * FROM recomendaciones WHERE corrida_id = ?',
       [r.corridaId],
