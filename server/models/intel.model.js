@@ -13,6 +13,10 @@ import {
   fechasVentana,
   seriePosicionStock,
 } from '../../agent/lib/stock-serie.js';
+import {
+  detectarPatrones,
+  SEV_RANK,
+} from '../../agent/nodes/detectar-patrones.js';
 import { leerQuiebres } from '../../agent/nodes/leer-quiebres.js';
 
 const MAX_DIAS = 90;
@@ -56,6 +60,14 @@ export async function resumenQuiebres(raiz, db, { dias = 30 } = {}) {
   const conDemanda = datos.filter(
     (d) => d.demanda > 0 && d.stock_actual != null,
   );
+  // Sales at risk: products currently at zero stock still have demand
+  // they cannot serve — daily demand × sell price, summed.
+  const sinStock = datos.filter(
+    (d) => d.serie && d.serie[d.serie.length - 1] <= 0,
+  );
+  const ventasRiesgo = sinStock
+    .filter((d) => d.demanda > 0 && d.precio_venta != null)
+    .reduce((a, d) => a + d.demanda * d.precio_venta, 0);
   const ultima = await db.get(
     "SELECT id, inicio::text AS fecha FROM corridas WHERE estado = 'ok' ORDER BY id DESC LIMIT 1",
   );
@@ -73,6 +85,8 @@ export async function resumenQuiebres(raiz, db, { dias = 30 } = {}) {
     tasa_oos_media:
       tasas.length ? tasas.reduce((a, t) => a + t, 0) / tasas.length : null,
     productos_con_quiebre: tasas.filter((t) => t > 0).length,
+    productos_sin_stock: sinStock.length,
+    ventas_riesgo_diarias: ventasRiesgo,
     cobertura_media_dias: conDemanda.length
       ? conDemanda.reduce((a, d) => a + d.stock_actual / d.demanda, 0) /
         conDemanda.length
@@ -121,6 +135,7 @@ export async function heatmapQuiebres(raiz) {
       semana,
       tasa_oos: c.oos / c.dias,
       productos: c.productos.size,
+      dias: c.dias,
     };
   });
   rows.sort((a, b) =>
@@ -130,9 +145,21 @@ export async function heatmapQuiebres(raiz) {
 }
 
 // GET /api/intel/quiebres/top?dias=&limit= — worst OOS rates in the
-// window with the evidence the dashboard table shows.
+// window with the evidence the dashboard table shows. `severidad` is
+// the highest severity detectar-patrones assigned to the product —
+// the dashboard badge reuses the canonical classification instead of
+// inventing rate thresholds.
 export async function topQuiebres(raiz, { dias = 30, limit = 20 } = {}) {
-  const { datos } = await baseQuiebres(raiz, dias);
+  const { hoy, datos } = await baseQuiebres(raiz, dias);
+  const { candidatos } = detectarPatrones({ hoy, dias: MAX_DIAS, productos: datos });
+  const sevPorProd = new Map();
+  for (const c of candidatos) {
+    if (c.entidad_tipo !== 'producto' || c.entidad_id == null) continue;
+    const cur = sevPorProd.get(c.entidad_id);
+    if (!cur || SEV_RANK[c.severidad] > SEV_RANK[cur]) {
+      sevPorProd.set(c.entidad_id, c.severidad);
+    }
+  }
   const rows = datos
     .filter((d) => d.serie && tasaOos(d.serie) > 0)
     .map((d) => ({
@@ -141,11 +168,13 @@ export async function topQuiebres(raiz, { dias = 30, limit = 20 } = {}) {
       nombre: d.nombre,
       categoria: d.categoria,
       proveedor: d.proveedor?.nombre ?? null,
+      severidad: sevPorProd.get(d.id) ?? null,
       tasa_oos: tasaOos(d.serie),
       dias_oos: diasOos(d.serie),
       episodios: episodiosQuiebre(d.serie)?.length ?? 0,
       stock_actual: d.stock_actual,
       demanda_diaria: d.demanda,
+      serie: d.serie,
     }));
   rows.sort((a, b) => b.tasa_oos - a.tasa_oos || b.dias_oos - a.dias_oos);
   return rows.slice(0, limit);

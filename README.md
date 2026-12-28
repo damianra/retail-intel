@@ -44,8 +44,10 @@ to `.env` and adjust.
 
 ## Structure
 
-- `src/` — React front (`components/ui.jsx` kit, `lib/api.js` client,
-  path router in `lib/router.jsx`, `pages/`)
+- `src/` — React front (`components/ui.jsx` kit, `lib/api.js` client
+  with Bearer + silent-refresh retry, `lib/auth.js` in-memory token +
+  `ri_csrf` cookie, path router in `lib/router.jsx`, `pages/` — Home,
+  Login, `Quiebres` dashboard at `/intel/quiebres`)
 - `server/` — Express MVC (`routes/` auto-mounted on `/api/<name>`,
   `controllers/`, `models/`, `db.js` pool + idempotent `schema.sql`,
   `seed*.js`, `integrations/` — RO pool to mercadoraiz-db,
@@ -94,3 +96,17 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
 
 Param validation → `400`; empty result → `[]`.
+
+## Dashboard (SPEC-08)
+
+`/intel/quiebres` — stockouts dashboard behind auth: scorecard
+(global OOS rate, out-of-stock-now count, red+critical recs, sales
+at risk/day), 4-week trend derived from the heatmap, category ×
+ISO-week OOS heatmap, top-20 table with severity badge + stock
+sparkline, supplier table (agreed lead vs delivery range +
+reliability) and a competitor-price × availability SVG scatter.
+Window switcher (7/30/90d) drives the windowed endpoints.
+
+Sign-in happens at `/login`; `App` restores the session from the
+refresh cookie on load and redirects to `/login` on
+`ri:unauthorized`.
