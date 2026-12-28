@@ -285,11 +285,18 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
       expect(v2.body.votos_utiles).toBe(0);
       expect(v2.body.votos_no_utiles).toBe(1);
 
+      // re-vote without a comment keeps the stored one (COALESCE)
+      const v3 = await post(port, `/api/recomendaciones/${recId}/feedback`, {
+        util: true,
+      });
+      expect(v3.body.mi_voto).toBe(true);
+      expect(v3.body.feedback.comentario).toBe('not applicable — seasonal item');
+
       // list reflects the vote + counts for this user
       const list = await get(port, '/api/recomendaciones');
       const item = list.body.items.find((i) => i.id === recId);
-      expect(item.mi_voto).toBe(false);
-      expect(item.votos_no_utiles).toBe(1);
+      expect(item.mi_voto).toBe(true);
+      expect(item.votos_utiles).toBe(1);
     });
   });
 

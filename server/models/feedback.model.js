@@ -12,7 +12,8 @@ export async function upsertFeedback(
      VALUES (?, ?, ?, ?)
      ON CONFLICT (recomendacion_id, usuario_id)
      DO UPDATE SET util = EXCLUDED.util,
-                   comentario = EXCLUDED.comentario,
+                   comentario = COALESCE(EXCLUDED.comentario,
+                                         recomendacion_feedback.comentario),
                    created_at = now()
      RETURNING id, recomendacion_id, usuario_id, util, comentario,
                created_at::text AS created_at`,

@@ -56,6 +56,10 @@ function FeedbackBox({ rec }) {
     return true;
   };
 
+  const ACTIVE = {
+    up: 'bg-emerald-50 text-emerald-700 ring-emerald-300',
+    down: 'bg-red-50 text-red-700 ring-red-300',
+  };
   const btn = (util, Icon, label, count) => (
     <button
       onClick={() => vote(util)}
@@ -64,7 +68,7 @@ function FeedbackBox({ rec }) {
       aria-pressed={voto === util}
       className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
         voto === util
-          ? 'bg-emerald-50 text-emerald-700 ring-emerald-300'
+          ? ACTIVE[util ? 'up' : 'down']
           : 'text-slate-400 ring-slate-200 hover:text-slate-600 hover:ring-slate-300'
       } disabled:opacity-50`}
     >
