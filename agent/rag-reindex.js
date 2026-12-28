@@ -1,5 +1,21 @@
-// `npm run rag:reindex` entry point — knowledge chunking + pgvector
-// indexing lands in SPEC-04. The command exists from SPEC-01 so the
-// npm surface is stable; it fails clearly until then.
-console.error('rag:reindex is not implemented yet — see SPEC-04');
-process.exit(1);
+// `npm run rag:reindex` — re-embeds knowledge docs whose content
+// changed since the last index (hash compare in reindexDocs).
+// Needs Ollama up: embeddings are the whole point of the command —
+// a down server fails loudly so the operator notices.
+import 'dotenv/config';
+import { closeDb, openDb } from '../server/db.js';
+import { reindexDocs } from '../server/rag.js';
+
+const db = await openDb({ withSeed: false });
+try {
+  const report = await reindexDocs(db);
+  for (const r of report.indexed) {
+    console.log(`indexed ${r.slug}: ${r.chunks} chunks`);
+  }
+  console.log(
+    `rag:reindex ok — ${report.indexed.length} re-embedded, ` +
+      `${report.skipped.length} unchanged, ${report.removed} stale chunks removed`,
+  );
+} finally {
+  await closeDb();
+}
