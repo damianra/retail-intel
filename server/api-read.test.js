@@ -276,6 +276,96 @@ describe('GET /api/intel/precios/* (pricing profile, live over mercadoraiz-db)',
   });
 });
 
+describe('GET /api/intel/trends|alertas|ejecutivo (task 23)', () => {
+  it('trends/precios → daily promo series per chain (radar) or unset', async () => {
+    await withServer(async (port) => {
+      expect(
+        (await get(port, '/api/intel/trends/precios', null)).status,
+      ).toBe(401);
+      const { status, body } = await get(
+        port,
+        '/api/intel/trends/precios?dias=30',
+      );
+      expect(status).toBe(200);
+      expect(body.dias).toBe(30);
+      expect(['radar-pg', 'unset']).toContain(body.fuente);
+      if (body.fuente === 'radar-pg') {
+        expect(body.series.length).toBeGreaterThanOrEqual(4);
+        for (const s of body.series) {
+          expect(s.cadena).toBeTruthy();
+          const p = s.puntos[0];
+          expect(p).toMatchObject({
+            day: expect.any(String),
+            items: expect.any(Number),
+            en_promo: expect.any(Number),
+            pct_en_promo: expect.any(Number),
+            descuento_medio: expect.any(Number),
+          });
+          expect(p.pct_en_promo).toBeGreaterThanOrEqual(0);
+          expect(p.pct_en_promo).toBeLessThanOrEqual(1);
+        }
+      }
+      expect(
+        (await get(port, '/api/intel/trends/precios?dias=x')).status,
+      ).toBe(400);
+    });
+  });
+
+  it('alertas → typed feed with product join, filters validated', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/alertas?limit=20');
+      expect(status).toBe(200);
+      expect(body.items.length).toBeLessThanOrEqual(20);
+      expect(body.tipos.length).toBeGreaterThan(0);
+      const a = body.items[0];
+      expect(a).toMatchObject({
+        id: expect.any(Number),
+        tipo: expect.any(String),
+        severidad: expect.any(String),
+        fecha: expect.any(String),
+      });
+      // items sorted newest first
+      expect(body.items[0].fecha >= body.items.at(-1).fecha).toBe(true);
+
+      const q = await get(port, '/api/intel/alertas?tipo=QUIEBRE');
+      expect(q.status).toBe(200);
+      for (const x of q.body.items) expect(x.tipo).toBe('QUIEBRE');
+
+      expect((await get(port, '/api/intel/alertas?tipo=NOPE')).status).toBe(400);
+      expect(
+        (await get(port, '/api/intel/alertas?severidad=NOPE')).status,
+      ).toBe(400);
+      expect((await get(port, '/api/intel/alertas?limit=0')).status).toBe(400);
+    });
+  });
+
+  it('ejecutivo → latest ok corrida per agent + acceptance + alerts', async () => {
+    await withServer(async (port) => {
+      const { status, body } = await get(port, '/api/intel/ejecutivo');
+      expect(status).toBe(200);
+      expect(body.corridas.length).toBeGreaterThanOrEqual(1);
+      const agentes = body.corridas.map((c) => c.agente);
+      expect(new Set(agentes).size).toBe(agentes.length); // DISTINCT ON
+      for (const c of body.corridas) {
+        expect(c).toMatchObject({
+          id: expect.any(Number),
+          items_analizados: expect.any(Number),
+          recomendaciones_generadas: expect.any(Number),
+        });
+      }
+      expect(body.alertas).toMatchObject({
+        total: expect.any(Number),
+        sin_leer: expect.any(Number),
+      });
+      expect(['up', 'unset']).toContain(body.radar);
+      if (body.aceptacion.tasa != null) {
+        expect(body.aceptacion.tasa).toBeGreaterThanOrEqual(0);
+        expect(body.aceptacion.tasa).toBeLessThanOrEqual(1);
+      }
+    });
+  });
+});
+
 describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
   it('defaults to the latest ok corrida, filters, validates', async () => {
     const db = await openDb();

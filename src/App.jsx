@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Activity, BrainCircuit, Database, LogOut } from 'lucide-react';
-import { getInfo } from './lib/api.js';
+import { Activity, Bell, BrainCircuit, Database, LogOut } from 'lucide-react';
+import { getEjecutivo, getInfo } from './lib/api.js';
 import { logout, tryRefresh } from './lib/auth.js';
 import { Link, navigate, usePath } from './lib/router.jsx';
 import {
@@ -9,13 +9,64 @@ import {
   Section,
   StatCard,
 } from './components/ui.jsx';
+import Alertas from './pages/Alertas.jsx';
 import Login from './pages/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Precios from './pages/Precios.jsx';
 import Quiebres from './pages/Quiebres.jsx';
 import Reglas from './pages/Reglas.jsx';
+import Tendencias from './pages/Tendencias.jsx';
 
-function Home() {
+// Executive snapshot — latest OK run per agent, acceptance rate and
+// alert backlog. Shown on Home only when a session exists.
+function ExecStrip() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    getEjecutivo()
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, []);
+  if (error) return <ErrorState title="Executive summary" message={error} />;
+  if (!data)
+    return <div className="skeleton h-24 rounded-2xl" aria-hidden="true" />;
+  return (
+    <div className="mt-8">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        Executive snapshot
+      </h2>
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        {data.corridas.map((c) => (
+          <StatCard
+            key={c.agente}
+            label={`${c.agente.replace('analista-', '')} — last run #${c.id}`}
+            value={`${c.recomendaciones_generadas} recs`}
+            icon={BrainCircuit}
+            accent="emerald"
+          />
+        ))}
+        <StatCard
+          label="Acceptance rate"
+          value={
+            data.aceptacion.tasa == null
+              ? '—'
+              : `${Math.round(data.aceptacion.tasa * 100)}%`
+          }
+          icon={Activity}
+          accent="emerald"
+        />
+        <StatCard
+          label={`Alerts (${data.alertas.sin_leer} unread)`}
+          value={data.alertas.total}
+          icon={Bell}
+          accent="emerald"
+        />
+      </div>
+    </div>
+  );
+}
+
+function Home({ usuario }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
 
@@ -59,14 +110,28 @@ function Home() {
         )}
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 flex flex-wrap gap-3">
         <Link
           to="/intel/quiebres"
           className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-6 py-3 font-semibold text-white hover:bg-emerald-700"
         >
           Open stockouts dashboard
         </Link>
+        <Link
+          to="/intel/precios"
+          className="inline-flex items-center gap-2 rounded-lg px-6 py-3 font-semibold text-emerald-700 ring-1 ring-emerald-300 hover:bg-emerald-50"
+        >
+          Pricing dashboard
+        </Link>
+        <Link
+          to="/intel/tendencias"
+          className="inline-flex items-center gap-2 rounded-lg px-6 py-3 font-semibold text-emerald-700 ring-1 ring-emerald-300 hover:bg-emerald-50"
+        >
+          Trends
+        </Link>
       </div>
+
+      {usuario && <ExecStrip />}
     </Section>
   );
 }
@@ -97,22 +162,30 @@ export default function App() {
   if (path === '/login') {
     page = <Login onLogin={setUsuario} />;
   } else if (path === '/' || path === '') {
-    page = <Home />;
+    page = sessionChecked ? (
+      <Home usuario={usuario} />
+    ) : (
+      <div className="skeleton m-6 h-64 rounded-2xl" aria-hidden="true" />
+    );
   } else if (
     path === '/intel/quiebres' ||
     path === '/intel/precios' ||
-    path === '/intel/reglas'
+    path === '/intel/reglas' ||
+    path === '/intel/tendencias' ||
+    path === '/intel/alertas'
   ) {
-    page = sessionChecked ? (
-      path === '/intel/quiebres' ? (
-        <Quiebres />
-      ) : path === '/intel/precios' ? (
-        <Precios />
-      ) : (
-        <Reglas usuario={usuario} />
-      )
-    ) : (
+    page = !sessionChecked ? (
       <div className="skeleton m-6 h-64 rounded-2xl" aria-hidden="true" />
+    ) : path === '/intel/quiebres' ? (
+      <Quiebres />
+    ) : path === '/intel/precios' ? (
+      <Precios />
+    ) : path === '/intel/tendencias' ? (
+      <Tendencias />
+    ) : path === '/intel/alertas' ? (
+      <Alertas />
+    ) : (
+      <Reglas usuario={usuario} />
     );
   } else {
     page = <NotFound />;
@@ -122,6 +195,8 @@ export default function App() {
     { href: '/', label: 'Home' },
     { href: '/intel/quiebres', label: 'Stockouts' },
     { href: '/intel/precios', label: 'Pricing' },
+    { href: '/intel/tendencias', label: 'Trends' },
+    { href: '/intel/alertas', label: 'Alerts' },
     { href: '/intel/reglas', label: 'Rules' },
   ];
 

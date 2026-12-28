@@ -1,6 +1,7 @@
 import { openDb, openRadarDb, openRaizDb } from '../db.js';
 import * as intel from '../models/intel.model.js';
 import * as precios from '../models/precios.model.js';
+import * as tendencias from '../models/tendencias.model.js';
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 
@@ -86,5 +87,56 @@ export async function cadenasPrecios(req, res) {
     await precios.cadenasPrecios(await openRaizDb(), await openRadarDb(), {
       dias,
     }),
+  );
+}
+
+const TIPOS_ALERTA = new Set([
+  'QUIEBRE',
+  'RIESGO_LEAD',
+  'PRECIO_FUERA_MERCADO',
+  'PRESION_COMPETITIVA',
+  'DEAD_STOCK',
+  'VENCIMIENTO',
+]);
+const SEV_ALERTA = new Set(['BAJA', 'MEDIA', 'ALTA']);
+
+export async function tendenciasPrecios(req, res) {
+  const dias = intParam(req.query.dias, 30, 7, 90);
+  if (dias.error) return bad(res, `dias ${dias.error}`);
+  res.json(
+    await tendencias.tendenciasPrecios(
+      await openRaizDb(),
+      await openRadarDb(),
+      { dias },
+    ),
+  );
+}
+
+export async function alertas(req, res) {
+  const limit = intParam(req.query.limit, 100, 1, 500);
+  if (limit.error) return bad(res, `limit ${limit.error}`);
+  const tipo = req.query.tipo ?? null;
+  const severidad = req.query.severidad ?? null;
+  if (tipo != null && !TIPOS_ALERTA.has(tipo)) {
+    return bad(res, `tipo expects one of ${[...TIPOS_ALERTA].join(', ')}`);
+  }
+  if (severidad != null && !SEV_ALERTA.has(severidad)) {
+    return bad(res, `severidad expects one of ${[...SEV_ALERTA].join(', ')}`);
+  }
+  const raiz = await openRaizDb();
+  const [items, tipos] = await Promise.all([
+    tendencias.listAlertas(raiz, { tipo, severidad, limit }),
+    tendencias.tiposAlertas(raiz),
+  ]);
+  res.json({ items, tipos });
+}
+
+export async function ejecutivo(req, res) {
+  res.json(
+    await tendencias.resumenEjecutivo(
+      await openDb(),
+      await openRaizDb(),
+      await openRadarDb(),
+    ),
   );
 }
