@@ -154,11 +154,10 @@ export async function topQuiebres(raiz, { dias = 30, limit = 20 } = {}) {
   const { candidatos } = detectarPatrones({ hoy, dias: MAX_DIAS, productos: datos });
   const sevPorProd = new Map();
   for (const c of candidatos) {
-    const pid = c.entidad?.producto_id;
-    if (pid == null) continue;
-    const cur = sevPorProd.get(pid);
+    if (c.entidad_tipo !== 'producto' || c.entidad_id == null) continue;
+    const cur = sevPorProd.get(c.entidad_id);
     if (!cur || SEV_RANK[c.severidad] > SEV_RANK[cur]) {
-      sevPorProd.set(pid, c.severidad);
+      sevPorProd.set(c.entidad_id, c.severidad);
     }
   }
   const rows = datos

@@ -34,10 +34,10 @@ const HEATMAP = {
   hoy: '2026-12-28',
   semanas: ['2026-W50', '2026-W51'],
   celdas: [
-    { categoria: 'Bebidas', semana: '2026-W50', tasa_oos: 0.5, productos: 4 },
-    { categoria: 'Bebidas', semana: '2026-W51', tasa_oos: 0.0, productos: 4 },
-    { categoria: 'Limpieza', semana: '2026-W50', tasa_oos: 0.1, productos: 2 },
-    { categoria: 'Limpieza', semana: '2026-W51', tasa_oos: 0.2, productos: 2 },
+    { categoria: 'Bebidas', semana: '2026-W50', tasa_oos: 0.5, productos: 4, dias: 28 },
+    { categoria: 'Bebidas', semana: '2026-W51', tasa_oos: 0.0, productos: 4, dias: 28 },
+    { categoria: 'Limpieza', semana: '2026-W50', tasa_oos: 0.1, productos: 2, dias: 14 },
+    { categoria: 'Limpieza', semana: '2026-W51', tasa_oos: 0.2, productos: 2, dias: 14 },
   ],
 };
 const TOP = [

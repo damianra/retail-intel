@@ -198,14 +198,15 @@ export default function Quiebres() {
     const porSemana = new Map();
     for (const c of celdas) {
       const a = porSemana.get(c.semana) ?? { oos: 0, dias: 0 };
-      a.oos += c.tasa_oos * c.dias;
-      a.dias += c.dias;
+      const dias = c.dias ?? 0;
+      a.oos += c.tasa_oos * dias;
+      a.dias += dias;
       porSemana.set(c.semana, a);
     }
     return [...porSemana.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .slice(-4)
-      .map(([, v]) => v.oos / v.dias);
+      .map(([, v]) => (v.dias ? v.oos / v.dias : null));
   }, [heatmap.data]);
 
   const r = resumen.data;

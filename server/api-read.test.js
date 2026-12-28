@@ -129,11 +129,15 @@ describe('GET /api/intel/quiebres/* (live over mercadoraiz-db)', () => {
         dias_oos: expect.any(Number),
         episodios: expect.any(Number),
       });
-      // sparkline series + canonical severity for the dashboard
+      // sparkline series + canonical severity for the dashboard —
+      // real data has quiebre candidates, so at least one row must
+      // carry a classified severity (regression: dead entidad lookup)
       expect(Array.isArray(body[0].serie)).toBe(true);
-      expect([null, 'verde', 'amarillo', 'rojo', 'critico']).toContain(
-        body[0].severidad,
-      );
+      const sevs = body.map((r) => r.severidad);
+      for (const s of sevs) {
+        expect([null, 'verde', 'amarillo', 'rojo', 'critico']).toContain(s);
+      }
+      expect(sevs.some((s) => s != null)).toBe(true);
     });
   });
 
