@@ -475,7 +475,7 @@ self-modification:
 | 3 | RO client mercadoraiz-db + DWH client (real/mock) ✅ | SPEC-03 | P0 | 2 |
 | 4 | Ollama client (generate/embed, timeout, fallback) ✅ | SPEC-03 | P0 | 2 |
 | 5 | Knowledge docs v1 (seed) ✅ | SPEC-04 | P0 | 2 |
-| 6 | `rag:reindex` + retrieval with filters | SPEC-04 | P0 | 4,5 |
+| 6 | `rag:reindex` + retrieval with filters ✅ | SPEC-04 | P0 | 4,5 |
 | 7 | Graph: leer-quiebres + detectar-patrones | SPEC-05 | P0 | 3 |
 | 8 | Graph: retrieve + narrate + persist (zod contract) | SPEC-05 | P0 | 6,7 |
 | 9 | `npm run agent` + persisted runs + idempotency | SPEC-05/06 | P0 | 8 |

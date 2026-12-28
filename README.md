@@ -50,7 +50,8 @@ to `.env` and adjust.
   `controllers/`, `models/`, `db.js` pool + idempotent `schema.sql`,
   `seed*.js`, `integrations/` — RO pool to mercadoraiz-db,
   competitor DWH client, shared Ollama client, `initdb.js`,
-  `knowledge.js` + `knowledge/` — v1 RAG docs seeded on boot)
+  `knowledge.js` + `knowledge/` — v1 RAG docs seeded on boot,
+  `rag.js` — chunking/reindex/retrieval over pgvector)
 - `data/` — `articles_sample.csv`, the retail-radar extract that
   mocks the competitor DWH when `COMPETENCIA_DWH_URL` is unset
 - `agent/` — batch analyst graph (LangGraph.js) + RAG reindex
