@@ -154,7 +154,14 @@ export async function ejecutarQuiebres({
       ms: Date.now() - t0,
     };
   } catch (err) {
-    await finalizar('error', { metadata: { error: String(err) } });
+    try {
+      await finalizar('error', {
+        items: metadata.items_analizados ?? 0,
+        metadata: { error: String(err) },
+      });
+    } catch {
+      // the DB itself may be the failure — don't mask the original
+    }
     throw err;
   }
 }

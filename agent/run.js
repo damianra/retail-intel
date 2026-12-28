@@ -11,7 +11,7 @@ const limitIdx = args.indexOf('--limit');
 const demo = args.includes('--demo');
 const limit =
   limitIdx !== -1
-    ? Number.parseInt(args[limitIdx + 1], 10)
+    ? Number(args[limitIdx + 1])
     : demo
       ? 20
       : null;
