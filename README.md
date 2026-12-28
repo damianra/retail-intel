@@ -5,6 +5,8 @@ mercado-raiz and competitor prices from retail-radar, detects patterns
 deterministically (SQL + statistics) and narrates actionable
 recommendations with a small local LLM. Dashboards, not chat.
 
+![How it works](docs/flow-diagram.png)
+
 - Requirements and backlog: `SPEC.md`
 - Workflow and conventions: `AGENTS.md`
 
