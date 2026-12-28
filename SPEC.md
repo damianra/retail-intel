@@ -497,7 +497,7 @@ self-modification:
 | 22 | Real retail-radar DWH integration (remove mock) ✅ | SPEC-03 | P2 | 3 |
 | 23 | Trends/alerts/executive dashboards ✅ | SPEC-08 | P3 | 21,22 |
 | 24 | External gateway via bridge-guard (non-ROJAS queries) ✅ | — | P3 | — |
-| 25 | Re-evaluate fine-tuning with accumulated feedback | — | P3 | 15,18 |
+| 25 | Re-evaluate fine-tuning with accumulated feedback ✅ | — | P3 | 15,18 |
 
 ---
 
