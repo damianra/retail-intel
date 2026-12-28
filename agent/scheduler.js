@@ -49,11 +49,22 @@ export function createScheduler({ expr, run, intervalMs = 30_000, log = console.
   };
 }
 
+// Per-profile schedules (SPEC-06 + Q3): quiebres nightly, precios
+// 30min later — after the DWH sync both snapshots are fresh.
+const JOB_EXPRS = {
+  quiebres: process.env.AGENT_CRON ?? '0 6 * * *',
+  precios: process.env.AGENT_CRON_PRECIOS ?? '30 6 * * *',
+};
+
 const isMain = process.argv[1] === fileURLToPath(import.meta.url);
 if (isMain) {
-  const expr = process.env.AGENT_CRON ?? '0 6 * * *';
-  if (DISABLED(process.env.AGENT_SCHEDULER_DISABLED) || DISABLED(expr)) {
-    console.log('scheduler disabled (AGENT_SCHEDULER_DISABLED/AGENT_CRON=off)');
+  // AGENT_SCHEDULER_DISABLED kills everything; `off` on a single job
+  // disables just that profile.
+  if (
+    DISABLED(process.env.AGENT_SCHEDULER_DISABLED) ||
+    Object.values(JOB_EXPRS).every(DISABLED)
+  ) {
+    console.log('scheduler disabled (AGENT_SCHEDULER_DISABLED/all jobs off)');
     process.exit(0);
   }
 
@@ -84,15 +95,10 @@ if (isMain) {
     );
   };
 
-  // Per-profile schedules (SPEC-06 + Q3): quiebres nightly, precios
-  // 30min later — after the DWH sync both snapshots are fresh.
-  const jobs = [
-    { expr, run: runFor('quiebres') },
-    {
-      expr: process.env.AGENT_CRON_PRECIOS ?? '30 6 * * *',
-      run: runFor('precios'),
-    },
-  ];
+  const jobs = Object.entries(JOB_EXPRS).map(([perfil, e]) => ({
+    expr: e,
+    run: runFor(perfil),
+  }));
   const schedulers = [];
   for (const j of jobs) {
     if (DISABLED(j.expr)) continue;

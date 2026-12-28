@@ -24,12 +24,13 @@ export async function leerPrecios({ raiz, dias = 90 } = {}) {
       [dias],
     ),
     // Latest snapshot per (producto, cadena) — the doc warns never to
-    // blend snapshots.
+    // blend snapshots, so a NULL price in the latest row means
+    // "no data" (kept, excluded from envelope/promo math below),
+    // NOT a fallback to an older snapshot.
     raiz.all(
       `SELECT DISTINCT ON (producto_id, cadena)
               producto_id, cadena, precio, precio_lista, fecha_snapshot
          FROM precios_competencia
-        WHERE precio IS NOT NULL
         ORDER BY producto_id, cadena, fecha_snapshot DESC`,
     ),
     raiz.all(
@@ -51,9 +52,14 @@ export async function leerPrecios({ raiz, dias = 90 } = {}) {
       cadena: m.cadena,
       precio: m.precio,
       precio_lista: m.precio_lista,
-      en_promo: m.precio_lista != null && m.precio < m.precio_lista,
+      en_promo:
+        m.precio != null &&
+        m.precio_lista != null &&
+        m.precio < m.precio_lista,
       agresiva:
-        m.precio_lista != null && m.precio < m.precio_lista * 0.85,
+        m.precio != null &&
+        m.precio_lista != null &&
+        m.precio < m.precio_lista * 0.85,
       snapshot: m.fecha_snapshot,
     });
     mercadoPor.set(m.producto_id, a);

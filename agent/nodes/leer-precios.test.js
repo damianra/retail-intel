@@ -24,13 +24,19 @@ describe('leer-precios (SPEC-04/05 pricing profile, RO pool)', () => {
       expect(cadenas.size).toBe(p.cadenas.length);
       const snapshots = new Set(p.cadenas.map((c) => String(c.snapshot)));
       expect(snapshots.size).toBe(1);
-      // min/max envelope over visible cadenas
-      const precios = p.cadenas.map((c) => c.precio);
+      // min/max envelope over visible cadenas (NULL price = "no
+      // data" in the latest snapshot — kept, excluded from math)
+      const precios = p.cadenas.map((c) => c.precio).filter((x) => x != null);
+      expect(precios.length).toBeGreaterThan(0);
       expect(p.mercado.min).toBe(Math.min(...precios));
       expect(p.mercado.max).toBe(Math.max(...precios));
       // derived promo flag matches precio vs precio_lista
       for (const c of p.cadenas) {
-        expect(c.en_promo).toBe(c.precio < c.precio_lista);
+        expect(c.en_promo).toBe(
+          c.precio != null &&
+            c.precio_lista != null &&
+            c.precio < c.precio_lista,
+        );
       }
     }
 
