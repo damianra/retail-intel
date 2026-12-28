@@ -96,6 +96,10 @@ the RO pool (same replay math as the graph; ~300-600 ms each);
 | `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history; `llm` flag + per-item `votos_utiles`/`votos_no_utiles`/`mi_voto` |
 | `POST /api/recomendaciones/:id/feedback` | `{util: bool, comentario?}` (zod → 422) — **upsert** per (rec, user): a voter can flip or add a comment later instead of 409ing on duplicates |
 | `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
+| `GET /api/reglas?estado=` | versioned business rules (latest version per slug) |
+| `POST /api/reglas` `{slug, descripcion, formula?, evidencia?}` | any user proposes → `propuesta` v1 |
+| `PATCH /api/reglas/:id` | edit = insert `version+1` propuesta — rows are immutable |
+| `POST /api/reglas/:id/aprobar` \| `/rechazar` | `ADMIN`/`APROBADOR` only; approve materializes `knowledge_docs` tipo `regla` → re-indexes so it reaches retrieval → `reglas_aplicadas` |
 
 Param validation → `400`; empty result → `[]`.
 
