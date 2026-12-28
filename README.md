@@ -56,3 +56,21 @@ to `.env` and adjust.
   mocks the competitor DWH when `COMPETENCIA_DWH_URL` is unset
 - `agent/` — batch analyst graph: `nodes/` (leer-quiebres → detectar-patrones → retrieve-contexto → narrar-recomendaciones → persistir), `lib/ejecutar-quiebres.js` orchestrator + `run.js` CLI, RAG reindex
 - `e2e/` — Playwright specs · `test/` — API contract tests
+
+## Read API (SPEC-07, GET — JWT auth lands in task 11)
+
+`/api/intel/quiebres/*` computes live over mercadoraiz-db through
+the RO pool (same replay math as the graph; ~300-600 ms each);
+`/api/recomendaciones` and `/api/corridas` read persisted output.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/intel/quiebres/resumen?dias=` | OOS rate, OOS product count, mean days-cover, latest corrida severity mix |
+| `GET /api/intel/quiebres/heatmap` | category × ISO-week OOS-rate cells (90d) |
+| `GET /api/intel/quiebres/top?dias=&limit=` | worst OOS-rate products + evidence |
+| `GET /api/intel/quiebres/proveedores?dias=` | per-supplier OOS, agreed lead, delivery range, reliability |
+| `GET /api/intel/quiebres/correlacion-precio?dias=` | `{producto, Δprecio%, Δoos}` scatter points |
+| `GET /api/recomendaciones?tipo=&severidad=&desde=&corrida_id=&limit=&offset=` | latest-ok-corrida recs, severity-sorted; `desde`/`corrida_id` for history |
+| `GET /api/corridas?limit=&offset=` | run history with metrics, newest first |
+
+Param validation → `400`; empty result → `[]`.
