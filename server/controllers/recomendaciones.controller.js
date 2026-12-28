@@ -1,4 +1,10 @@
+import { z } from 'zod';
 import { openDb } from '../db.js';
+import {
+  existeRecomendacion,
+  feedbackCounts,
+  upsertFeedback,
+} from '../models/feedback.model.js';
 import { listRecomendaciones } from '../models/recomendaciones.model.js';
 
 const TIPOS = new Set([
@@ -43,13 +49,54 @@ export async function list(req, res) {
     }
   }
   res.json(
-    await listRecomendaciones(await openDb(), {
-      tipo,
-      severidad,
-      desde: desdeIso,
-      corridaId,
-      limit,
-      offset,
-    }),
+    await listRecomendaciones(
+      await openDb(),
+      {
+        tipo,
+        severidad,
+        desde: desdeIso,
+        corridaId,
+        limit,
+        offset,
+      },
+      req.usuario.id,
+    ),
   );
+}
+
+// POST /api/recomendaciones/:id/feedback {util, comentario?} — upsert
+// per (recomendacion, usuario): a voter can flip or comment later
+// instead of getting a 409 (decision documented in README).
+const feedbackSchema = z.object({
+  util: z.boolean(),
+  comentario: z.string().trim().max(2000).nullish(),
+});
+
+export async function feedback(req, res) {
+  const id = intParam(req.params.id, null, 1, 2 ** 31 - 1);
+  if (id?.error || id == null) {
+    return res.status(400).json({ error: 'id expects a positive integer' });
+  }
+  const parsed = feedbackSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(422)
+      .json({ error: 'invalid feedback', issues: parsed.error.issues });
+  }
+  const db = await openDb();
+  if (!(await existeRecomendacion(db, id))) {
+    return res.status(404).json({ error: 'recomendacion not found' });
+  }
+  const row = await upsertFeedback(db, {
+    recomendacionId: id,
+    usuarioId: req.usuario.id,
+    util: parsed.data.util,
+    comentario: parsed.data.comentario ?? null,
+  });
+  const counts = await feedbackCounts(db, id);
+  res.json({
+    feedback: row,
+    mi_voto: row.util,
+    ...counts,
+  });
 }

@@ -484,7 +484,7 @@ self-modification:
 | 12 | Stockouts dashboard UI (scorecard/heatmap/top/suppliers) ✅ | SPEC-08 | P0 | 10 |
 | 13 | Recommendations panel + evidence + no-LLM badge ✅ | SPEC-08 | P0 | 12 |
 | 14 | Scheduler + single-run lock ✅ | SPEC-06 | P1 | 9 |
-| 15 | Feedback UI + endpoint | SPEC-07/09 | P1 | 11,13 |
+| 15 | Feedback UI + endpoint ✅ | SPEC-07/09 | P1 | 11,13 |
 | 16 | Versioned rules + approval + re-index | SPEC-09 | P1 | 6,11 |
 | 17 | Run metrics + `/metrics` | SPEC-10 | P1 | 9 |
 | 18 | Golden dataset + `npm run eval` | SPEC-10 | P1 | 8 |

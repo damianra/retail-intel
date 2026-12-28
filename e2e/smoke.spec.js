@@ -47,6 +47,15 @@ test('protected dashboard redirects to login, then renders data', async ({
   await expect(page.getByText('Agent recommendations')).toBeVisible();
 });
 
+test('feedback POST works from a recommendation card', async ({ page }) => {
+  await signIn(page);
+  const useful = page.getByTitle('Useful').first();
+  await expect(useful).toBeVisible();
+  await useful.click();
+  await expect(useful).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('add a comment').first()).toBeVisible();
+});
+
 test('session survives a reload via refresh cookie', async ({ page }) => {
   await signIn(page);
   await page.reload();

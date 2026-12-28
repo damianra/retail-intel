@@ -71,3 +71,8 @@ export const getCorrelacionPrecio = (dias) =>
   apiFetch(`/intel/quiebres/correlacion-precio${qs({ dias })}`);
 export const getRecomendaciones = ({ tipo, severidad, limit } = {}) =>
   apiFetch(`/recomendaciones${qs({ tipo, severidad, limit })}`);
+export const postFeedback = (id, { util, comentario } = {}) =>
+  apiFetch(`/recomendaciones/${id}/feedback`, {
+    method: 'POST',
+    body: JSON.stringify({ util, comentario }),
+  });
