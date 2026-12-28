@@ -57,7 +57,7 @@ to `.env` and adjust.
   `rag.js` — chunking/reindex/retrieval over pgvector)
 - `data/` — `articles_sample.csv`, the retail-radar extract that
   mocks the competitor DWH when `COMPETENCIA_DWH_URL` is unset
-- `agent/` — batch analyst graph: `nodes/` (leer-quiebres → detectar-patrones → retrieve-contexto → narrar-recomendaciones → persistir), `lib/ejecutar-quiebres.js` orchestrator + `run.js` CLI, RAG reindex, `eval/` golden dataset + `npm run eval` (SPEC-10 — 12 cases, per-field accuracy vs expected tipo/severidad/accion/confianza; `--template` for deterministic runs; EVAL_GATE env, not a CI gate)
+- `agent/` — batch analyst graph: `nodes/` (leer-quiebres → detectar-patrones → retrieve-contexto → narrar-recomendaciones → persistir), `lib/ejecutar-quiebres.js` orchestrator + `run.js` CLI, RAG reindex, `eval/` golden dataset + `npm run eval` (SPEC-10 — 12 cases, per-field accuracy vs expected tipo/severidad/accion/confianza; `--template` for deterministic runs; EVAL_GATE env, not a CI gate) + `npm run eval:finetuning` (task 25 — data-gated verdict on whether accumulated feedback justifies fine-tuning; see `docs/fine-tuning-eval.md`, current verdict `KEEP_BASE`)
 - `e2e/` — Playwright specs · `test/` — API contract tests
 
 ## Auth (SPEC-11)

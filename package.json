@@ -16,7 +16,8 @@
     "agent": "node agent/run.js",
     "rag:reindex": "node agent/rag-reindex.js",
     "agent:schedule": "node agent/scheduler.js",
-    "eval": "node agent/eval/run-eval.js"
+    "eval": "node agent/eval/run-eval.js",
+    "eval:finetuning": "node agent/eval/run-finetuning.js"
   },
   "dependencies": {
     "dotenv": "^18.0.9",
