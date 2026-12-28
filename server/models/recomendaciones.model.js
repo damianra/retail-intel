@@ -36,6 +36,11 @@ export async function listRecomendaciones(
     where.push('created_at >= ?::timestamptz');
   }
   const cond = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  // Whether the corrida narrated with the LLM — drives the
+  // "Generated without LLM" badge on the recommendations panel.
+  const corrida = corridaId
+    ? await db.get('SELECT metadata FROM corridas WHERE id = ?', [corridaId])
+    : null;
   const { total } = await db.get(
     `SELECT COUNT(*)::int AS total FROM recomendaciones ${cond}`,
     params,
@@ -51,5 +56,10 @@ export async function listRecomendaciones(
        LIMIT ? OFFSET ?`,
     [...params, limit, offset],
   );
-  return { corrida_id: corridaId ?? null, total, items };
+  return {
+    corrida_id: corridaId ?? null,
+    llm: corrida?.metadata?.llm ?? null,
+    total,
+    items,
+  };
 }

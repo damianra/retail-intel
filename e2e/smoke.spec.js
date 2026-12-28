@@ -43,6 +43,8 @@ test('protected dashboard redirects to login, then renders data', async ({
   await expect(
     page.getByText('Competitor price × availability'),
   ).toBeVisible();
+  // Recommendations panel (SPEC-08 §6)
+  await expect(page.getByText('Agent recommendations')).toBeVisible();
 });
 
 test('session survives a reload via refresh cookie', async ({ page }) => {

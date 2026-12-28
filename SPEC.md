@@ -482,7 +482,7 @@ self-modification:
 | 10 | Read endpoints (stockouts + recommendations) ✅ | SPEC-07 | P0 | 9 |
 | 11 | JWT auth reusing mercadoraiz-db users ✅ | SPEC-11 | P0 | 3 |
 | 12 | Stockouts dashboard UI (scorecard/heatmap/top/suppliers) ✅ | SPEC-08 | P0 | 10 |
-| 13 | Recommendations panel + evidence + no-LLM badge | SPEC-08 | P0 | 12 |
+| 13 | Recommendations panel + evidence + no-LLM badge ✅ | SPEC-08 | P0 | 12 |
 | 14 | Scheduler + single-run lock | SPEC-06 | P1 | 9 |
 | 15 | Feedback UI + endpoint | SPEC-07/09 | P1 | 11,13 |
 | 16 | Versioned rules + approval + re-index | SPEC-09 | P1 | 6,11 |

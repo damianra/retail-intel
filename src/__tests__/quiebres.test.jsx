@@ -8,11 +8,13 @@ vi.mock('../lib/api.js', () => ({
   getTopQuiebres: vi.fn(),
   getProveedoresQuiebres: vi.fn(),
   getCorrelacionPrecio: vi.fn(),
+  getRecomendaciones: vi.fn(),
 }));
 import {
   getCorrelacionPrecio,
   getHeatmapQuiebres,
   getProveedoresQuiebres,
+  getRecomendaciones,
   getResumenQuiebres,
   getTopQuiebres,
 } from '../lib/api.js';
@@ -83,6 +85,7 @@ beforeEach(() => {
   getTopQuiebres.mockResolvedValue(TOP);
   getProveedoresQuiebres.mockResolvedValue(PROVEEDORES);
   getCorrelacionPrecio.mockResolvedValue(CORRELACION);
+  getRecomendaciones.mockResolvedValue({ corrida_id: null, llm: null, total: 0, items: [] });
 });
 
 describe('Quiebres dashboard', () => {
@@ -100,7 +103,7 @@ describe('Quiebres dashboard', () => {
     expect(screen.getByText('W50')).toBeInTheDocument();
     // Top table
     expect(screen.getByText('Coca Cola 1.5L')).toBeInTheDocument();
-    expect(screen.getByText('critical')).toBeInTheDocument();
+    expect(screen.getAllByText('critical').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('62.0%')).toBeInTheDocument();
     // Suppliers
     expect(screen.getByText('Coca Cola Co')).toBeInTheDocument();
