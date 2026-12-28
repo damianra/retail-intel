@@ -318,6 +318,30 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
       expect((await get(port, '/api/corridas?limit=0')).status).toBe(400);
     });
   });
+
+  it('/api/metrics → run aggregates + acceptance rate (SPEC-10)', async () => {
+    const db = await openDb();
+    const cid = await seedCorrida(db);
+    const recId = await seedRec(db, cid, { entidad_id: 42 });
+    await withServer(async (port) => {
+      TOKEN ??= await login(port);
+      expect((await get(port, '/api/metrics', null)).status).toBe(401);
+
+      await post(port, `/api/recomendaciones/${recId}/feedback`, { util: true });
+
+      const { status, body } = await get(port, '/api/metrics');
+      expect(status).toBe(200);
+      expect(body.corridas.total).toBeGreaterThanOrEqual(1);
+      expect(body.ultima_corrida.id).toBe(cid);
+      expect(body.aceptacion).toMatchObject({
+        tasa: 1, // the only voted rec was marked util
+        votos_utiles: expect.any(Number),
+        votos: expect.any(Number),
+      });
+      // seeded corridas carry no json_* metadata → null rate
+      expect(body.valid_json_rate).toBeNull();
+    });
+  });
 });
 
 describe('intel.model — direct checks', () => {

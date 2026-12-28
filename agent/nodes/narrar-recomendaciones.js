@@ -85,13 +85,24 @@ export async function narrarRecomendaciones({
   reintentos = 1,
 } = {}) {
   const recomendaciones = [];
-  const metricas = { llm_llamadas: 0, tokens_in: 0, tokens_out: 0 };
+  const metricas = {
+    llm_llamadas: 0,
+    tokens_in: 0,
+    tokens_out: 0,
+    // SPEC-10: llm_evitadas = calls the triage deliberately skipped
+    // (verde rows + every ≥amarillo skipped once Ollama was down),
+    // json_ok/json_fallidos for the valid-JSON rate metric.
+    llm_evitadas: 0,
+    json_ok: 0,
+    json_fallidos: 0,
+  };
   let anyLlm = false;
   let ollamaDown = false;
 
   for (const c of candidatos) {
     if (ollamaDown || SEV_RANK[c.severidad] < SEV_RANK.amarillo) {
       // triage: informational rows never burn an LLM call
+      metricas.llm_evitadas++;
       recomendaciones.push({ ...recomendacionTemplate(c), llm: false });
       continue;
     }
@@ -113,6 +124,7 @@ export async function narrarRecomendaciones({
       anyLlm = true;
       try {
         const narrativa = parseJsonResponse(r.text, narrativaSchema);
+        metricas.json_ok++;
         rec = {
           tipo: c.tipo,
           entidad_tipo: c.entidad_tipo,
@@ -127,6 +139,7 @@ export async function narrarRecomendaciones({
           llm: true,
         };
       } catch {
+        metricas.json_fallidos++;
         // invalid JSON → the loop's retry applies
       }
     }
