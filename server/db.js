@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedData } from './seed-data.js';
+import { seedKnowledgeDocs } from './knowledge.js';
 
 const { Pool } = pg;
 
@@ -142,6 +143,9 @@ export async function openDb({ searchPath, connString, withSeed = true } = {}) {
       for (const [table, rows] of Object.entries(seedData)) {
         await seedIfEmpty(db, table, rows);
       }
+      // Knowledge docs are code-owned content — upserted every boot
+      // (content diff → version bump), not seeded-if-empty.
+      await seedKnowledgeDocs(db);
     }
     state = db;
     return state;
