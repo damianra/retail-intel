@@ -417,8 +417,11 @@ self-modification:
 
 1. **Auth**: reuse the bridge-guard pattern — JWT + rotating refresh
    against `usuarios`/`refresh_tokens` in `mercadoraiz-db` (same
-   users/roles of the ecosystem; optional new role
-   `ANALISTA`/`APROBADOR_REGLAS` documented in the seed).
+   users/roles of the ecosystem; the `APROBADOR` role
+   acts as the rules approver — a dedicated `APROBADOR_REGLAS` would
+   require a `usuarios` CHECK-constraint change in mercado-raiz
+   (cross-repo); SPEC-09/11 leave it optional, so it is documented,
+   not created).
 2. Prepared statements always; zod validation on POSTs.
 3. `JWT_SECRET` and sensitive config only in `.env`.
 4. Rate limit on write endpoints (feedback/approvals).
@@ -488,7 +491,7 @@ self-modification:
 | 16 | Versioned rules + approval + re-index ✅ | SPEC-09 | P1 | 6,11 |
 | 17 | Run metrics + `/metrics` ✅ | SPEC-10 | P1 | 9 |
 | 18 | Golden dataset + `npm run eval` ✅ | SPEC-10 | P1 | 8 |
-| 19 | `APROBADOR_REGLAS` role + approval UX | SPEC-09/11 | P1 | 16 |
+| 19 | Approver role (APROBADOR) + approval UX ✅ | SPEC-09/11 | P1 | 16 |
 | 20 | Multi-stage Dockerfile + EC2 compose (app+ollama) | SPEC-12 | P2 | 1 |
 | 21 | Competitive pricing dashboard (2nd agent or same graph parameterized) | SPEC-04/05 | P2 | all P0-P1 |
 | 22 | Real retail-radar DWH integration (remove mock) | SPEC-03 | P2 | 3 |
@@ -510,8 +513,11 @@ self-modification:
 
 ## Open questions (resolve before implementing the affected spec)
 
-- **Q1** New `APROBADOR_REGLAS` role or reuse an existing
-  mercado-raiz role (admin/manager)? → affects SPEC-11 and seed.
+- ~~**Q1** New `APROBADOR_REGLAS` role or reuse an existing
+  mercado-raiz role (admin/manager)?~~ **Resolved**: the shared
+  `APROBADOR` role (mercadoraiz `usuarios`) gates rule transitions;
+  a dedicated `APROBADOR_REGLAS` would need a CHECK change in
+  mercado-raiz — documented, not created.
 - ~~**Q2** Does `retail_intel` live in the same `mercadoraiz-db`
   container?~~ **Resolved**: same container, implemented in SPEC-02 —
   `initdb` creates `retail_intel` + `retail_intel_test` there.

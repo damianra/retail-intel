@@ -12,6 +12,7 @@ import {
 import Login from './pages/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Quiebres from './pages/Quiebres.jsx';
+import Reglas from './pages/Reglas.jsx';
 
 function Home() {
   const [info, setInfo] = useState(null);
@@ -96,9 +97,13 @@ export default function App() {
     page = <Login onLogin={setUsuario} />;
   } else if (path === '/' || path === '') {
     page = <Home />;
-  } else if (path === '/intel/quiebres') {
+  } else if (path === '/intel/quiebres' || path === '/intel/reglas') {
     page = sessionChecked ? (
-      <Quiebres />
+      path === '/intel/quiebres' ? (
+        <Quiebres />
+      ) : (
+        <Reglas usuario={usuario} />
+      )
     ) : (
       <div className="skeleton m-6 h-64 rounded-2xl" aria-hidden="true" />
     );
@@ -109,6 +114,7 @@ export default function App() {
   const links = [
     { href: '/', label: 'Home' },
     { href: '/intel/quiebres', label: 'Stockouts' },
+    { href: '/intel/reglas', label: 'Rules' },
   ];
 
   if (path === '/login') return page;
