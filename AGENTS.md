@@ -45,6 +45,10 @@ dependencies are not merged):
    - **Approved** → merge the PR.
    - **Changes required** → fix on the same branch and re-validate;
      repeat until approved.
+   The report is posted as a PR comment — it is **not** a project
+   file; delete any local copy after posting.
+6. **Back to main**: after the merge, `git checkout main && git pull`
+   before opening the next branch — never branch off a stale main.
 
 ## Reuse before writing
 
