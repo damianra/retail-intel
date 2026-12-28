@@ -199,6 +199,42 @@ export async function closeRaizDb() {
   await db.pool.end();
 }
 
+let authState;
+let authOpening;
+
+// SELECT-only pool to mercadoraiz-db as `retail_intel_auth`
+// (SPEC-11): the role can read `usuarios` and nothing else — session
+// state (refresh_tokens, auth_lockout) lives in our own database.
+export function authConnectionString() {
+  return (
+    process.env.DATABASE_URL_AUTH ||
+    'postgres://retail_intel_auth:dev-local-2026@localhost:5432/mercadoraiz-db'
+  );
+}
+
+export async function openAuthDb({ connString } = {}) {
+  if (authState) return authState;
+  authOpening ??= (async () => {
+    const pool = new Pool({
+      connectionString: connString ?? authConnectionString(),
+    });
+    authState = { pool, ...wrap(pool.query.bind(pool)) };
+    return authState;
+  })();
+  authOpening.catch(() => {
+    authOpening = undefined;
+  });
+  return authOpening;
+}
+
+export async function closeAuthDb() {
+  const db = authState ?? (await authOpening);
+  if (!db) return;
+  authState = undefined;
+  authOpening = undefined;
+  await db.pool.end();
+}
+
 export async function seedIfEmpty(db, table, rows) {
   if (!rows?.length) return;
   const { c } = await db.get(`SELECT COUNT(*) AS c FROM ${table}`);

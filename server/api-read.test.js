@@ -28,9 +28,29 @@ const withServer = async (fn) => {
   }
 };
 
-const get = async (port, path) => {
-  const res = await fetch(`http://localhost:${port}${path}`);
+// Endpoints require a Bearer token (SPEC-11) — one login serves the
+// whole file since the JWT is self-contained.
+let TOKEN;
+const TEST_ADMIN = {
+  email: 'admin@mercadorai.com',
+  password: 'demo-admin-2026', // mercado-raiz seed password
+};
+
+const get = async (port, path, token = TOKEN) => {
+  const res = await fetch(`http://localhost:${port}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
   return { status: res.status, body: await res.json() };
+};
+
+const login = async (port) => {
+  const res = await fetch(`http://localhost:${port}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(TEST_ADMIN),
+  });
+  const body = await res.json();
+  return body.access_token;
 };
 
 const seedCorrida = async (db, estado = 'ok') => {
@@ -57,12 +77,14 @@ const seedRec = (db, corridaId, over = {}) =>
   );
 
 describe('GET /api/intel/quiebres/* (live over mercadoraiz-db)', () => {
-  it('resumen → KPIs + severity mix of the latest corrida', async () => {
+  it('401 without a token; 200+KPIs with one', async () => {
     const db = await openDb();
     const corridaId = await seedCorrida(db);
     await seedRec(db, corridaId, { entidad_id: 1, severidad: 'rojo' });
     await seedRec(db, corridaId, { entidad_id: 2, severidad: 'critico' });
     await withServer(async (port) => {
+      expect((await get(port, '/api/intel/quiebres/resumen', null)).status).toBe(401);
+      TOKEN ??= await login(port);
       // dias=90 so the window reaches the fixture's Aug–Nov 2026 data
       const { status, body } = await get(port, '/api/intel/quiebres/resumen?dias=90');
       expect(status).toBe(200);
@@ -150,6 +172,8 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
     await seedRec(db, c2, { entidad_id: 11, severidad: 'rojo' });
     await seedRec(db, c2, { entidad_id: 12, severidad: 'critico' });
     await withServer(async (port) => {
+      expect((await get(port, '/api/recomendaciones', null)).status).toBe(401);
+      TOKEN ??= await login(port);
       const { status, body } = await get(port, '/api/recomendaciones');
       expect(status).toBe(200);
       expect(body.corrida_id).toBe(c2);
@@ -187,6 +211,7 @@ describe('GET /api/recomendaciones + /api/corridas (persisted)', () => {
     const db = await openDb();
     const cid = await seedCorrida(db);
     await withServer(async (port) => {
+      TOKEN ??= await login(port);
       const { status, body } = await get(port, '/api/corridas');
       expect(status).toBe(200);
       expect(body.items[0].id).toBe(cid);
